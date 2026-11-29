@@ -939,6 +939,12 @@ h4 i { color: var(--wf-gold) !important; }
   transition: filter 0.25s, transform 0.25s;
 }
 .card:hover { filter: drop-shadow(0 0 14px var(--neon-cyan-glow)); }
+/* Выпадающие меню внутри карточки не должны обрезаться срезанными углами:
+   clip-path обрезает всех потомков, включая .dropdown-menu */
+.card:has(.dropdown-menu),
+.card.card-dropdowns {
+  clip-path: none;
+}
 .card.bg-dark { background: linear-gradient(160deg, rgba(20,22,34,0.92), rgba(12,13,22,0.95)) !important; }
 [data-bs-theme=light] .card.bg-dark {
   background: linear-gradient(160deg, #ffffff, #f4f6fb) !important;
