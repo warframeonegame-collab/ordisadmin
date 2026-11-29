@@ -64,7 +64,15 @@ ANTILEAK_WINDOW_LONG = 3600        # Почасовое окно — ловит 
 ANTILEAK_GRACE_SECONDS = 30        # После старта бота — только лог, без реакций (антиспам при рестартах)
 ANTILEAK_ALERT_COOLDOWN = 300      # Не создавать новый алерт на того же пользователя чаще, чем раз в N сек
 ANTILEAK_ESCALATION_BYPASS = True  # Более высокий уровень эскалации обходит кулдаун алерта
+ANTILEAK_DRY_RUN = False           # True — только логировать score, не реагировать (для настройки)
+
+# Доверие (снижение ложных срабатываний)
 ANTILEAK_TRUSTED_IDS = []          # Доп. доверенные ID (founder/cofounder берутся из site_roles автоматически)
+ANTILEAK_TRUSTED_ROLE_IDS = []     # ID ролей модерации — их действия игнорируются (например, роль "Модератор")
+ANTILEAK_TRUST_ADMINS = True       # Игнорировать действия участников с правом Administrator
+
+# Реакция только на «всплеск»: минимум N событий в коротком окне (кроме критических)
+ANTILEAK_MIN_BURST_ACTIONS = 2
 
 # Вес действий (risk-score)
 ANTILEAK_WEIGHTS = {
@@ -72,16 +80,17 @@ ANTILEAK_WEIGHTS = {
     'member_kick':             35,
     'channel_delete':          30,
     'guild_role_delete':       25,
-    'guild_update':            25,
-    'message_bulk_delete':     20,
-    'webhook_delete':          15,
-    'channel_overwrite_update': 10,
-    'member_role_update':      12,
-    'channel_create':          5,
+    'guild_update':            15,
+    'message_bulk_delete':     15,
+    'webhook_delete':          8,
+    'channel_overwrite_update': 5,
+    'member_role_update':      6,
+    'channel_create':          2,
     'bot_add':                 50,
     'owner_transfer':          100,
 }
-# Критические действия: одно событие сразу = максимальная эскалация
+# Действия, для которых не требуется «всплеск» (реагируем по score с первого события)
+# Полный lockdown с первого события даёт только owner_transfer (см. _score_to_level)
 ANTILEAK_CRITICAL_SINGLE = ('owner_transfer', 'bot_add')
 
 # Уровни эскалации: (порог score, окно короткое ИЛИ длинное)

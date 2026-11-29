@@ -120,6 +120,10 @@ class AntiLeak(commands.Cog):
         # Состояние lockdown (восстанавливается из БД после рестартов)
         self._lockdown_mode = False
         self._lockdown_backup = {}
+        # Подавление событий, вызванных собственными реакциями антилива
+        # {target_id: until_ts} — чтобы снятие ролей не считалось новым действием
+        self._suppressed_targets = {}
+        self._self_edit_until = 0.0
         # Момент старта (grace period)
         self._started_at = time.monotonic()
 
@@ -166,10 +170,32 @@ class AntiLeak(commands.Cog):
             self._trusted_cache['ts'] = now
         return self._trusted_cache['ids']
 
+    def _is_trusted(self, actor) -> bool:
+        """Доверенный участник: ID, роль модерации или право Administrator.
+
+        Действия доверенных логируются, но не вызывают реакций — это главный
+        источник снижения ложных срабатываний на штатную модерацию.
+        """
+        if actor is None:
+            return False
+        if str(actor.id) in self._get_trusted_ids():
+            return True
+        if isinstance(actor, discord.Member):
+            trusted_roles = set(getattr(config, 'ANTILEAK_TRUSTED_ROLE_IDS', []) or [])
+            if trusted_roles and any(r.id in trusted_roles for r in actor.roles):
+                return True
+            if getattr(config, 'ANTILEAK_TRUST_ADMINS', False):
+                try:
+                    if actor.guild_permissions.administrator:
+                        return True
+                except Exception:
+                    pass
+        return False
+
     # ==================== RISK ENGINE ====================
 
     def _risk_add(self, user_id, action_type, weight):
-        """Добавляет действие в трекер и возвращает (score_short, score_long)."""
+        """Добавляет действие в трекер и возвращает (score_short, score_long, count_short)."""
         now = time.time()
         self._risk[user_id].append((now, weight, action_type))
         # Чистим окна
@@ -179,14 +205,16 @@ class AntiLeak(commands.Cog):
         self._risk[user_id] = fresh
         if not fresh:
             self._risk.pop(user_id, None)
-            return 0, 0
-        short = sum(w for (ts, w, t) in fresh if ts > short_cut)
+            return 0, 0, 0
+        short_entries = [(ts, w, t) for (ts, w, t) in fresh if ts > short_cut]
+        short = sum(w for (ts, w, t) in short_entries)
         long = sum(w for (ts, w, t) in fresh)
-        return short, long
+        return short, long, len(short_entries)
 
     def _score_to_level(self, short, long, action_type):
         """Уровень эскалации по score (max из двух окон) + критические одиночные."""
-        if action_type in getattr(config, 'ANTILEAK_CRITICAL_SINGLE', ()):
+        # Передача владельца — единственное событие, где реакция не ждёт score
+        if action_type == 'owner_transfer':
             return 'lockdown'
         score = max(short, long)
         level = None
@@ -197,10 +225,15 @@ class AntiLeak(commands.Cog):
 
     # ==================== АТРИБУЦИЯ ЧЕРЕЗ AUDIT LOG ====================
 
-    async def _attribute(self, guild, audit_action, max_age_sec=20, exclude_ids=()):
-        """Находит автора последнего действия в Audit Log (event-driven атрибуция)."""
+    async def _attribute(self, guild, audit_action, max_age_sec=20, exclude_ids=(),
+                         target_id=None):
+        """Находит автора последнего действия в Audit Log (event-driven атрибуция).
+
+        target_id — фильтр по объекту действия: защищает от ошибочной атрибуции,
+        когда модератор секундой ранее делал похожее действие с другим объектом.
+        """
         try:
-            async for entry in guild.audit_logs(limit=6, action=audit_action):
+            async for entry in guild.audit_logs(limit=8, action=audit_action):
                 if entry.created_at and \
                         (datetime.now(entry.created_at.tzinfo) - entry.created_at).total_seconds() > max_age_sec:
                     break
@@ -208,6 +241,10 @@ class AntiLeak(commands.Cog):
                     continue
                 if entry.user.id in exclude_ids or entry.user.id == self.bot.user.id:
                     continue
+                if target_id is not None:
+                    target = getattr(entry, 'target', None)
+                    if target is None or getattr(target, 'id', None) != int(target_id):
+                        continue
                 return entry
         except discord.Forbidden:
             logger.warning(f"[AntiLeak] Нет прав View Audit Log ({guild.name})")
@@ -247,19 +284,29 @@ class AntiLeak(commands.Cog):
                 if self._recent_bans[uid] < cutoff:
                     del self._recent_bans[uid]
 
+    def _suppress_target(self, target_id, seconds=20):
+        """Не считать события по объекту, вызванные нашей же реакцией."""
+        now = time.time()
+        self._suppressed_targets[str(target_id)] = now + seconds
+        if len(self._suppressed_targets) > 200:
+            for tid in list(self._suppressed_targets.keys()):
+                if self._suppressed_targets[tid] < now:
+                    del self._suppressed_targets[tid]
+
     @commands.Cog.listener()
     async def on_member_ban(self, guild, user):
         """Бан через Discord API/меры модерации."""
         if not config.ANTILEAK_ENABLED or guild is None:
             return
-        if not await self._attrib_rate_ok(f'ban:{guild.id}'):
+        # Запоминаем сразу: иначе on_member_remove посчитает бан ещё и киком
+        self._remember_ban(user.id)
+        if not self._attrib_rate_ok(f'ban:{guild.id}'):
             return
-        entry = await self._attribute(guild, discord.AuditLogAction.ban)
+        entry = await self._attribute(guild, discord.AuditLogAction.ban, target_id=user.id)
         member = await self._user_of(guild, entry)
         if member is None or member.bot:
             return
-        self._remember_ban(user.id)
-        victims = []
+        victims = [str(user.id)]
         if entry and entry.target and hasattr(entry.target, 'id'):
             victims = [str(entry.target.id)]
         await self._process(guild, member, 'member_ban_add', victim_ids=victims,
@@ -274,7 +321,8 @@ class AntiLeak(commands.Cog):
             return
         if not self._attrib_rate_ok(f'kick:{member.guild.id}', min_gap=5):
             return
-        entry = await self._attribute(member.guild, discord.AuditLogAction.kick)
+        entry = await self._attribute(member.guild, discord.AuditLogAction.kick,
+                                      target_id=member.id)
         if entry is None:
             return
         # Проверяем, что речь именно об этом участнике
@@ -292,7 +340,8 @@ class AntiLeak(commands.Cog):
             return
         if not self._attrib_rate_ok(f'chdel:{channel.guild.id}'):
             return
-        entry = await self._attribute(channel.guild, discord.AuditLogAction.channel_delete)
+        entry = await self._attribute(channel.guild, discord.AuditLogAction.channel_delete,
+                                      target_id=channel.id)
         actor = await self._user_of(channel.guild, entry)
         if actor is None or actor.bot:
             return
@@ -305,7 +354,8 @@ class AntiLeak(commands.Cog):
             return
         if not self._attrib_rate_ok(f'chcreate:{channel.guild.id}'):
             return
-        entry = await self._attribute(channel.guild, discord.AuditLogAction.channel_create)
+        entry = await self._attribute(channel.guild, discord.AuditLogAction.channel_create,
+                                      target_id=channel.id)
         actor = await self._user_of(channel.guild, entry)
         if actor is None or actor.bot:
             return
@@ -321,7 +371,8 @@ class AntiLeak(commands.Cog):
             return
         if not self._attrib_rate_ok(f'botadd:{member.guild.id}'):
             return
-        entry = await self._attribute(member.guild, discord.AuditLogAction.bot_add)
+        entry = await self._attribute(member.guild, discord.AuditLogAction.bot_add,
+                                      target_id=member.id)
         actor = await self._user_of(member.guild, entry)
         if actor is None or actor.bot:
             return
@@ -333,9 +384,13 @@ class AntiLeak(commands.Cog):
         """Отслеживаем только изменение ПРАВ канала (overwrites)."""
         if not config.ANTILEAK_ENABLED or before.overwrites == after.overwrites:
             return
+        # Наши собственные lockdown/unlock правки каналов не считаем
+        if time.time() < self._self_edit_until:
+            return
         if not self._attrib_rate_ok(f'chmod:{after.guild.id}', min_gap=5):
             return
-        entry = await self._attribute(after.guild, discord.AuditLogAction.channel_update)
+        entry = await self._attribute(after.guild, discord.AuditLogAction.channel_update,
+                                      target_id=after.id)
         actor = await self._user_of(after.guild, entry)
         if actor is None or actor.bot:
             return
@@ -348,7 +403,8 @@ class AntiLeak(commands.Cog):
             return
         if not self._attrib_rate_ok(f'roldel:{role.guild.id}'):
             return
-        entry = await self._attribute(role.guild, discord.AuditLogAction.role_delete)
+        entry = await self._attribute(role.guild, discord.AuditLogAction.role_delete,
+                                      target_id=role.id)
         actor = await self._user_of(role.guild, entry)
         if actor is None or actor.bot:
             return
@@ -364,7 +420,8 @@ class AntiLeak(commands.Cog):
             return
         if not self._attrib_rate_ok(f'memupd:{after.guild.id}', min_gap=5):
             return
-        entry = await self._attribute(after.guild, discord.AuditLogAction.member_role_update)
+        entry = await self._attribute(after.guild, discord.AuditLogAction.member_role_update,
+                                      target_id=after.id)
         actor = await self._user_of(after.guild, entry)
         if actor is None or actor.bot:
             return
@@ -426,7 +483,8 @@ class AntiLeak(commands.Cog):
         guild = self.bot.get_guild(payload.guild_id)
         if guild is None or not self._attrib_rate_ok(f'bulkdel:{payload.guild_id}'):
             return
-        entry = await self._attribute(guild, discord.AuditLogAction.message_bulk_delete)
+        entry = await self._attribute(guild, discord.AuditLogAction.message_bulk_delete,
+                                      target_id=payload.channel_id)
         actor = await self._user_of(guild, entry)
         if actor is None or actor.bot:
             return
@@ -452,13 +510,21 @@ class AntiLeak(commands.Cog):
         """Главный пайплайн: score → уровень эскалации → реакция."""
         user_id = str(actor.id)
 
-        # Белый список: своих не трогаем
-        if user_id in self._get_trusted_ids():
+        # 0. Событие вызвано нашей же реакцией (снятие ролей и т.п.) — не считаем
+        if target_id:
+            until = self._suppressed_targets.get(str(target_id), 0)
+            if time.time() < until:
+                logger.debug(f"[AntiLeak] {action_type} по {target_id} — подавлено "
+                             f"(следствие собственной реакции)")
+                return
+
+        # 1. Белый список: своих не трогаем (site-роли, доверенные роли, админы)
+        if self._is_trusted(actor):
             logger.debug(f"[AntiLeak] {action_type} от доверенного {actor} — игнор")
             return
 
         weight = config.ANTILEAK_WEIGHTS.get(action_type, 10)
-        short, long = self._risk_add(user_id, action_type, weight)
+        short, long, short_count = self._risk_add(user_id, action_type, weight)
         level = self._score_to_level(short, long, action_type)
 
         in_grace = await self._in_grace()
@@ -469,6 +535,20 @@ class AntiLeak(commands.Cog):
             return
         if level is None:
             logger.debug(f"[AntiLeak] {actor} — {action_type} (score {short}/{long}) ниже порога")
+            return
+
+        # 2. Требуем «всплеск»: одиночное рутинное действие не повод для реакции
+        min_burst = int(getattr(config, 'ANTILEAK_MIN_BURST_ACTIONS', 1) or 1)
+        if action_type not in getattr(config, 'ANTILEAK_CRITICAL_SINGLE', ()) \
+                and short_count < min_burst:
+            logger.info(f"[AntiLeak] {actor} — {action_type}: одиночное действие "
+                        f"({short_count}/{min_burst} в окне) — реакции нет")
+            return
+
+        # 3. Режим настройки: только лог
+        if getattr(config, 'ANTILEAK_DRY_RUN', False):
+            logger.info(f"[AntiLeak] DRY-RUN: {actor} — {action_type}, level={level}, "
+                        f"score={round(max(short, long))} — реакция отключена")
             return
 
         # Кулдаун алертов (эскалация на более высокий уровень его обходит)
@@ -565,6 +645,7 @@ class AntiLeak(commands.Cog):
             return []
         try:
             await actor.remove_roles(*roles, reason="🛡️ Антилив v3: снятие опасных ролей (strip)")
+            self._suppress_target(actor.id, 20)
             logger.warning(f"[AntiLeak] Снято {len(roles)} опасных ролей с {actor}")
             return [r.id for r in roles]
         except discord.Forbidden:
@@ -581,6 +662,7 @@ class AntiLeak(commands.Cog):
             return saved
         try:
             await actor.remove_roles(*to_remove, reason="🛡️ Антилив v3: LOCKDOWN, снятие ролей")
+            self._suppress_target(actor.id, 30)
             return saved
         except discord.Forbidden:
             logger.error(f"[AntiLeak] Нет прав снять все роли с {actor}")
@@ -636,6 +718,7 @@ class AntiLeak(commands.Cog):
                     logger.debug(f"[AntiLeak] Lockdown: канал {channel.name}: {e}")
             self._lockdown_backup = backup
             self._lockdown_mode = True
+            self._self_edit_until = time.time() + 30
             self.db.set_antileak_state('lockdown', {
                 'guild_id': str(guild.id), 'channels': backup,
                 'locked_at': datetime.utcnow().isoformat(),
@@ -668,6 +751,7 @@ class AntiLeak(commands.Cog):
                     logger.debug(f"[AntiLeak] Unlock: канал {channel.name}: {e}")
             self._lockdown_mode = False
             self._lockdown_backup = {}
+            self._self_edit_until = time.time() + 30
             self.db.set_antileak_state('lockdown', {})
             logger.warning(f"[AntiLeak] 🟢 LOCKDOWN снят (восстановлено {restored} каналов)")
         except Exception as e:
@@ -912,13 +996,35 @@ class AntiLeak(commands.Cog):
             risk_lines.append(f"<@{uid}>: score {sum(w for _, w, _ in entries)} ({len(entries)} действ.)")
         if not risk_lines:
             risk_lines = ["—"]
+        # Доверие: сколько ID/ролей в белом списке и включён ли dry-run
+        trusted_ids = self._get_trusted_ids()
+        trusted_roles = list(getattr(config, 'ANTILEAK_TRUSTED_ROLE_IDS', []) or [])
+        trust_admins = bool(getattr(config, 'ANTILEAK_TRUST_ADMINS', False))
+        dry_run = bool(getattr(config, 'ANTILEAK_DRY_RUN', False))
+        min_burst = int(getattr(config, 'ANTILEAK_MIN_BURST_ACTIONS', 1) or 1)
+
+        trust_parts = [f"ID: **{len(trusted_ids)}**"]
+        if trusted_roles:
+            trust_parts.append(f"роли: **{len(trusted_roles)}**")
+        if trust_admins:
+            trust_parts.append("админы: **да**")
+
         embed = discord.Embed(
             title="🛡️ Антилив v3 — статус",
             color=discord.Color.orange() if self._lockdown_mode else discord.Color.green(),
         )
-        embed.add_field(name="Режим", value="🔴 LOCKDOWN активен" if self._lockdown_mode else "🟢 Обычный", inline=True)
+        embed.add_field(name="Режим",
+                        value=("🔴 LOCKDOWN активен" if self._lockdown_mode else "🟢 Обычный")
+                        + ("\n🧪 DRY-RUN (только лог)" if dry_run else ""),
+                        inline=True)
         embed.add_field(name="Grace period", value=f"{grace_left} сек" if grace_left > 0 else "Завершён", inline=True)
         embed.add_field(name="Отслеживается", value=f"{len(self._risk)} участников", inline=True)
+        embed.add_field(name="Доверенные (игнор)", value=" · ".join(trust_parts), inline=True)
+        embed.add_field(name="Порог всплеска",
+                        value=f"{min_burst} действ. / {config.ANTILEAK_WINDOW_SHORT} сек", inline=True)
+        embed.add_field(name="Критические (без всплеска)",
+                        value=", ".join(getattr(config, 'ANTILEAK_CRITICAL_SINGLE', ())) or "—",
+                        inline=True)
         embed.add_field(name="Активные окна риска (кратко)",
                         value="\n".join(risk_lines)[:1024], inline=False)
         await ctx.send(embed=embed, ephemeral=True)
@@ -926,23 +1032,42 @@ class AntiLeak(commands.Cog):
     @commands.hybrid_command(name='antileaktest',
                              description='Тестовое событие антислива (синтетика, без последствий)')
     @commands.has_permissions(manage_guild=True)
-    async def antileaktest(self, ctx, action_type: str = 'member_ban_add'):
+    async def antileaktest(self, ctx, action_type: str = 'member_ban_add', count: int = 1):
         """Показывает, как система оценит событие, НЕ создавая реальных последствий."""
         if action_type not in AUDIT_TEST_TYPES:
             allowed = ', '.join(AUDIT_TEST_TYPES)
             await ctx.send(f"❌ Неизвестный тип. Доступны: `{allowed}`", ephemeral=True)
             return
+        count = max(1, min(int(count), 20))
         weight = config.ANTILEAK_WEIGHTS.get(action_type, 10)
-        # Чистая симуляция: трекер риска НЕ мутируем (вес 0 в реальный трекер не пишем)
+        # Чистая симуляция: трекер риска НЕ мутируем (вес в реальный трекер не пишем)
         current_entries = self._risk.get(str(ctx.author.id), [])
-        sim_short = weight  # как если бы это было единственное действие
-        sim_long = sum(w for _, w, _ in current_entries) + weight
+        real_long = sum(w for _, w, _ in current_entries)
+        sim_short = weight * count  # как если бы это была серия из count действий
+        sim_long = real_long + sim_short
         level = self._score_to_level(sim_short, sim_long, action_type)
         label = LEVEL_LABELS[level][0] if level else "ниже порога (без реакции)"
+
+        min_burst = int(getattr(config, 'ANTILEAK_MIN_BURST_ACTIONS', 1) or 1)
+        critical = action_type in getattr(config, 'ANTILEAK_CRITICAL_SINGLE', ())
+        burst_ok = critical or count >= min_burst
+        if getattr(config, 'ANTILEAK_DRY_RUN', False):
+            verdict = "🧪 DRY-RUN: реакция отключена, будет только лог"
+        elif level is None:
+            verdict = "✅ Реакции не будет: score ниже порога"
+        elif not burst_ok:
+            verdict = (f"✅ Реакции не будет: одиночное действие "
+                       f"({count}/{min_burst} в окне), нужен всплеск")
+        else:
+            verdict = f"⚠️ Сработала бы реакция: {label}"
+
         await ctx.send(
-            f"🧪 **Симуляция** `{action_type}` (вес {weight}):\n"
-            f"• Если бы это было единственное действие: score {sim_short} → {label}\n"
-            f"• Ваш текущий score за час: {sim_long} (реальные действия с весом)\n"
+            f"🧪 **Симуляция** `{action_type}` × **{count}** (вес {weight} за действие):\n"
+            f"• Score всплеска: {sim_short} → {label}\n"
+            f"• Ваш текущий score за час: {real_long} (+{sim_short} = {sim_long})\n"
+            f"• Порог всплеска: {min_burst} действ. "
+            f"{'(тип критический — всплеск не нужен)' if critical else ''}\n"
+            f"**Итог:** {verdict}\n"
             f"⚠️ Тест ничего не сделал — это только расчёт.", ephemeral=True)
 
 
