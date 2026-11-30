@@ -121,6 +121,7 @@ class LogsManager:
                     'recruitment': ['анкет', 'рекрут', 'recruitment'],
                     'channel': ['канал', 'категори', 'channel'],
                     'site': ['site', 'сайт'],
+                    'antileak': ['антилив', 'antileak'],
                 }
                 keywords = type_map.get(log_type, [log_type])
                 or_conditions = ' OR '.join(['title ILIKE %s'] * len(keywords))
@@ -195,4 +196,66 @@ class LogsManager:
             author_name=user_name,
             color=0x9b59b6,
             source='site',
+        )
+
+    def log_antileak(
+        self,
+        event: str,
+        action_type: str = '',
+        decision: str = '',
+        actor_id: str = '',
+        actor_name: str = '',
+        guild_id: str = '',
+        score=None,
+        level: str = '',
+        reason: str = '',
+        fields: Optional[Dict[str, Any]] = None,
+    ):
+        """Структурированная запись решения антилива (фильтр «Антилив» на сайте)."""
+        level_key = str(level or '').lower()
+        decision_key = str(decision or '').lower()
+        color = {
+            'warn': 0xf1c40f,
+            'strip': 0xfd7e14,
+            'lockdown': 0xdc3545,
+        }.get(level_key, 0x9b59b6)
+        if 'ошиб' in decision_key:
+            color = 0xdc3545
+        elif any(word in decision_key for word in ('снят', 'подтвержд', 'восстановл')):
+            color = 0x28a745
+
+        lines = []
+        if action_type:
+            lines.append(f"Событие: {action_type}")
+        if decision:
+            lines.append(f"Решение: {decision}")
+        if level:
+            lines.append(f"Уровень: {level}")
+        if score is not None:
+            lines.append(f"Score: {score}")
+        if reason:
+            lines.append(f"Причина: {reason}")
+
+        structured = [
+            {'name': 'Событие', 'value': str(action_type or '—')},
+            {'name': 'Решение', 'value': str(decision or '—')},
+        ]
+        if level:
+            structured.append({'name': 'Уровень', 'value': str(level)})
+        if score is not None:
+            structured.append({'name': 'Score', 'value': str(score)})
+        if guild_id:
+            structured.append({'name': 'Сервер ID', 'value': str(guild_id)})
+        for name, value in (fields or {}).items():
+            structured.append({'name': str(name), 'value': str(value)})
+
+        return self.add_log(
+            log_type='antileak',
+            title=f'Антилив: {event}',
+            description='\n'.join(lines) or 'Решение антилива',
+            author_id=str(actor_id or ''),
+            author_name=str(actor_name or 'Система'),
+            color=color,
+            fields=structured,
+            source='antileak',
         )

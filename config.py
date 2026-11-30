@@ -82,6 +82,9 @@ ANTILEAK_WEIGHTS = {
     'guild_role_delete':       25,
     'guild_update':            15,
     'message_bulk_delete':     15,
+    'integration_delete':      12,  # удаление интеграций/вебхуков — малый вес
+    'guild_role_create':       12,  # только роли с опасными правами (см. antileak.py)
+    'guild_role_update':       12,  # только добавление опасных прав
     'webhook_delete':          8,
     'channel_overwrite_update': 5,
     'member_role_update':      6,

@@ -27,6 +27,7 @@
                     <option value="channel">Каналы</option>
                     <option value="recruitment">Рекрутинг</option>
                     <option value="site">Действия на сайте</option>
+                    <option value="antileak">Антилив</option>
                 </select>
             </div>
             <div class="col-md-3">
@@ -109,6 +110,7 @@
 .log-entry .source-badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; }
 .source-discord { background: #5865F2; color: #fff; }
 .source-site { background: var(--violet); color: #fff; }
+.source-antileak { background: #dc3545; color: #fff; }
 .page-link {
   background: var(--bg-glass);
   border-color: var(--border-glass);
@@ -135,6 +137,12 @@ let currentUserFilter = initData.user || '';
 let currentDateFrom = initData.dateFrom || '';
 let currentDateTo = initData.dateTo || '';
 let totalPages = 1;
+
+function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value === null || value === undefined ? '' : String(value);
+    return div.innerHTML;
+}
 
 // Загрузка списка пользователей для фильтра
 async function loadUsers() {
@@ -253,7 +261,9 @@ async function loadLogs() {
             let typeLabel = '📝 Действие';
             
             const title = (log.title || '').toLowerCase();
-            if (title.includes('ошибка') || title.includes('бан') || title.includes('удалён') || title.includes('удалено')) {
+            if (log.source === 'antileak' || title.includes('антилив') || title.includes('antileak')) {
+                borderColor = '#dc3545'; typeLabel = '🛡️ Антилив';
+            } else if (title.includes('ошибка') || title.includes('бан') || title.includes('удалён') || title.includes('удалено')) {
                 borderColor = '#dc3545'; typeLabel = '❌ Удаление/Бан';
             } else if (title.includes('выполнена') || title.includes('новый') || title.includes('создан') || title.includes('подключение') || title.includes('вход')) {
                 borderColor = '#28a745'; typeLabel = '✅ Создание/Вход';
@@ -276,9 +286,11 @@ async function loadLogs() {
             }
             
             const displayName = log.author_name || log.author_id || 'Система';
-            const sourceBadge = log.source === 'site' 
-                ? '<span class="source-badge source-site"><i class="fas fa-globe"></i> Сайт</span>'
-                : '<span class="source-badge source-discord"><i class="fab fa-discord"></i> Discord</span>';
+            const sourceBadge = log.source === 'antileak'
+                ? '<span class="source-badge source-antileak"><i class="fas fa-shield-alt"></i> Антилив</span>'
+                : log.source === 'site'
+                    ? '<span class="source-badge source-site"><i class="fas fa-globe"></i> Сайт</span>'
+                    : '<span class="source-badge source-discord"><i class="fab fa-discord"></i> Discord</span>';
             
             html += `
                 <div class="log-entry" style="border-left-color: ${borderColor};">
@@ -286,30 +298,30 @@ async function loadLogs() {
                         <div>
                             <span class="badge bg-secondary me-2" style="font-size: 0.75rem;">${typeLabel}</span>
                             ${sourceBadge}
-                            <strong style="color: var(--cyan); font-size: 1.05rem;">${displayName}</strong>
+                            <strong style="color: var(--cyan); font-size: 1.05rem;">${escapeHtml(displayName)}</strong>
                             <span class="text-muted ms-2" style="font-size: 0.8rem;">
-                                <code>${log.author_id || ''}</code>
+                                <code>${escapeHtml(log.author_id || '')}</code>
                             </span>
                         </div>
-                        <small class="text-muted"><i class="far fa-clock"></i> ${dateStr}</small>
+                        <small class="text-muted"><i class="far fa-clock"></i> ${escapeHtml(dateStr)}</small>
                     </div>
                     
-                    <div class="fw-bold mb-1" style="color: var(--text-primary); font-size: 1rem;">${log.title || ''}</div>
+                    <div class="fw-bold mb-1" style="color: var(--text-primary); font-size: 1rem;">${escapeHtml(log.title)}</div>
                     
-                    <div class="mb-1" style="color: var(--text-secondary); white-space: pre-wrap; font-size: 0.9rem; line-height: 1.5;">${log.description || ''}</div>
+                    <div class="mb-1" style="color: var(--text-secondary); white-space: pre-wrap; font-size: 0.9rem; line-height: 1.5;">${escapeHtml(log.description)}</div>
                     
                     ${log.fields && log.fields.length > 0 ? log.fields.map(f => `
                         <div class="mb-1" style="font-size: 0.85rem;">
-                            <span style="color: var(--text-muted);">${f.name || f.key || ''}:</span> 
-                            <span style="color: var(--text-secondary);">${f.value || ''}</span>
+                            <span style="color: var(--text-muted);">${escapeHtml(f.name || f.key || '')}:</span> 
+                            <span style="color: var(--text-secondary);">${escapeHtml(f.value)}</span>
                         </div>
                     `).join('') : ''}
                     
                     ${log.attachments && log.attachments.length > 0 ? `
                         <div class="mt-2">
                             ${log.attachments.map(url => `
-                                <img src="${url}" style="max-width: 400px; max-height: 300px; border-radius: 8px; margin-top: 8px; cursor: pointer;" 
-                                     onclick="window.open('${url}', '_blank')" 
+                                <img src="${escapeHtml(url)}" style="max-width: 400px; max-height: 300px; border-radius: 8px; margin-top: 8px; cursor: pointer;" 
+                                     onclick="window.open(this.src, '_blank')" 
                                      onerror="this.style.display='none'"
                                      loading="lazy">
                             `).join('')}
@@ -328,7 +340,7 @@ async function loadLogs() {
             <div class="text-center text-muted py-4">
                 <i class="fas fa-exclamation-circle fa-3x mb-3"></i>
                 <h5>Ошибка загрузки</h5>
-                <p>${e.message}</p>
+                <p>${escapeHtml(e.message)}</p>
             </div>
         `;
     }

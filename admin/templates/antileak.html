@@ -97,6 +97,9 @@ const ACTION_LABELS = {
     'owner_transfer': '👑 Передача владельца',
     'bot_add': '🤖 Подключение бота',
     'message_bulk_delete': '🧹 Массовое удаление сообщений',
+    'integration_delete': '🔌 Удаление интеграции',
+    'guild_role_create': '➕ Создание роли с опасными правами',
+    'guild_role_update': '⚠️ Выдача опасных прав роли',
     'webhook_delete': '🪝 Удаление вебхуков',
     'manual_lockdown': '🚨 Ручной LOCKDOWN',
 };
@@ -266,6 +269,17 @@ function showDetails(alertId) {
         detailsHtml += `<p><strong>${alert.action_type === 'channel_create' ? 'Создан' : 'Затронут'} канал:</strong> ${escapeHtml(details.target || 'Н/Д')} (${details.target_id || ''})</p>`;
     } else if (alert.action_type === 'guild_role_delete') {
         detailsHtml += `<p><strong>Удалённая роль:</strong> ${escapeHtml(details.target || 'Н/Д')} (${details.target_id || ''})</p>`;
+    } else if (alert.action_type === 'integration_delete') {
+        detailsHtml += `<p><strong>Удалённая интеграция:</strong> ${escapeHtml(details.target || 'Н/Д')} (ID: ${escapeHtml(details.target_id || '')})</p>`;
+        if (details.application_id) {
+            detailsHtml += `<p><strong>ID приложения:</strong> <code>${escapeHtml(details.application_id)}</code></p>`;
+        }
+    } else if (alert.action_type === 'guild_role_create' || alert.action_type === 'guild_role_update') {
+        const perms = details['Опасные права'] || details['Новые права'] || '';
+        detailsHtml += `<p><strong>Роль:</strong> ${escapeHtml(details.target || 'Н/Д')} (ID: ${escapeHtml(details.target_id || '')})</p>`;
+        if (perms) {
+            detailsHtml += `<p><strong>${alert.action_type === 'guild_role_create' ? 'Опасные права' : 'Новые опасные права'}:</strong> <code>${escapeHtml(perms)}</code></p>`;
+        }
     } else if (alert.action_type === 'member_role_update') {
         let rolesHtml = '';
         if ((details.roles_added || []).length > 0) rolesHtml += `<div class="bg-black p-2 rounded"><span class="text-success">+ ${escapeHtml(details.roles_added.join(', '))}</span></div>`;

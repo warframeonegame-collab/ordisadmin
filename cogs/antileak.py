@@ -9,6 +9,7 @@ from collections import defaultdict
 
 import config
 from utils.database import Database
+from utils.logs_manager import LogsManager
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,9 @@ ACTION_LABELS = {
     'owner_transfer': '👑 Передача владельца',
     'bot_add': '🤖 Подключение бота',
     'message_bulk_delete': '🧹 Массовое удаление сообщений',
+    'integration_delete': '🔌 Удаление интеграции',
+    'guild_role_create': '➕ Создание роли с опасными правами',
+    'guild_role_update': '⚠️ Выдача опасных прав роли',
     'webhook_delete': '🪝 Удаление вебхуков',
 }
 
@@ -69,6 +73,12 @@ class AntiLeakResolveView(discord.ui.View):
             payload={'alert_id': self.alert_id, 'alert': alert},
             created_by=f"discord:{interaction.user.display_name}",
             alert_id=self.alert_id)
+        self.cog._log_event(
+            'decision_queued', str(alert.get('action_type') or ''),
+            f'решение {action} в очереди', guild=interaction.guild,
+            actor=interaction.user, alert_id=self.alert_id,
+            level=alert.get('response_level') or '', score=alert.get('score'),
+            reason='решение через кнопку в Discord')
         await interaction.response.send_message(
             f"📤 Передано боту: `{action}` по алерту `{self.alert_id}`", ephemeral=True)
         self.stop()
@@ -102,6 +112,7 @@ class AntiLeak(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.db = Database()
+        self.logs = LogsManager()
 
         # Риск-трекер: {user_id: [(timestamp, weight, action_type)]}
         self._risk = defaultdict(list)
@@ -191,6 +202,51 @@ class AntiLeak(commands.Cog):
                 except Exception:
                     pass
         return False
+
+    def _log_event(self, event, action_type='', decision='', guild=None, actor=None,
+                   score=None, short=None, long=None, count=None, level='',
+                   reason='', alert_id='', extra=None):
+        """Пишет структурированное решение антилива в общий журнал (PostgreSQL)."""
+        fields = {}
+        if guild is not None:
+            guild_name = getattr(guild, 'name', '—')
+            fields['Сервер'] = f'{guild_name} ({getattr(guild, "id", "—")})'
+        if short is not None:
+            fields['Score 3 мин'] = short
+        if long is not None:
+            fields['Score 1 ч'] = long
+        if count is not None:
+            fields['Действий в окне'] = count
+        if alert_id:
+            fields['Алерт'] = alert_id
+        for key, value in (extra or {}).items():
+            fields[str(key)] = value
+
+        actor_id = getattr(actor, 'id', actor or '')
+        actor_name = getattr(actor, 'display_name', getattr(actor, 'name', actor or ''))
+        try:
+            self.logs.log_antileak(
+                event=event,
+                action_type=action_type,
+                decision=decision,
+                actor_id=str(actor_id),
+                actor_name=str(actor_name),
+                guild_id=str(getattr(guild, 'id', '') or ''),
+                score=score,
+                level=level or '',
+                reason=reason,
+                fields=fields,
+            )
+        except Exception as e:
+            logger.debug(f"[AntiLeak] Не удалось записать лог {event}: {e}")
+
+    @staticmethod
+    def _dangerous_permission_names(role):
+        """Имена опасных прав роли (используется и для create, и для update)."""
+        perms = getattr(role, 'permissions', None)
+        if perms is None:
+            return []
+        return [name for name in DANGEROUS_PERMISSIONS if getattr(perms, name, False)]
 
     # ==================== RISK ENGINE ====================
 
@@ -492,6 +548,73 @@ class AntiLeak(commands.Cog):
         await self._process(guild, actor, 'message_bulk_delete',
                             extra={'message_count': msg_count})
 
+    @commands.Cog.listener()
+    async def on_raw_integration_delete(self, payload):
+        """Удаление интеграции — малый вес, атрибуция строго по integration_id."""
+        if not config.ANTILEAK_ENABLED or payload.guild_id is None:
+            return
+        guild = self.bot.get_guild(payload.guild_id)
+        if guild is None:
+            return
+        if not self._attrib_rate_ok(f'intdel:{payload.guild_id}'):
+            return
+        entry = await self._attribute(guild, discord.AuditLogAction.integration_delete,
+                                      target_id=payload.integration_id)
+        actor = await self._user_of(guild, entry)
+        if actor is None or actor.bot:
+            return
+        target = getattr(entry, 'target', None) if entry else None
+        await self._process(guild, actor, 'integration_delete',
+                            target_name=getattr(target, 'name', '') or str(payload.integration_id),
+                            target_id=str(payload.integration_id),
+                            extra={'application_id': str(payload.application_id or '')})
+
+    @commands.Cog.listener()
+    async def on_guild_role_create(self, role):
+        """Создание роли учитывается только с опасными правами."""
+        if not config.ANTILEAK_ENABLED:
+            return
+        dangerous = self._dangerous_permission_names(role)
+        if not dangerous:
+            self._log_event('role_create_ignored', 'guild_role_create',
+                            'роль без опасных прав', guild=role.guild,
+                            extra={'Роль': role.name, 'ID роли': str(role.id)})
+            return
+        if not self._attrib_rate_ok(f'rolcreate:{role.guild.id}'):
+            return
+        entry = await self._attribute(role.guild, discord.AuditLogAction.role_create,
+                                      target_id=role.id)
+        actor = await self._user_of(role.guild, entry)
+        if actor is None or actor.bot:
+            return
+        await self._process(role.guild, actor, 'guild_role_create',
+                            target_name=role.name, target_id=str(role.id),
+                            extra={'Опасные права': ', '.join(dangerous)})
+
+    @commands.Cog.listener()
+    async def on_guild_role_update(self, before, after):
+        """Выдача опасных прав существующей роли — только новые права."""
+        if not config.ANTILEAK_ENABLED:
+            return
+        before_danger = set(self._dangerous_permission_names(before))
+        after_danger = set(self._dangerous_permission_names(after))
+        added = sorted(after_danger - before_danger)
+        if not added:
+            self._log_event('role_update_ignored', 'guild_role_update',
+                            'новых опасных прав нет', guild=after.guild,
+                            extra={'Роль': after.name, 'ID роли': str(after.id)})
+            return
+        if not self._attrib_rate_ok(f'rolupd:{after.guild.id}'):
+            return
+        entry = await self._attribute(after.guild, discord.AuditLogAction.role_update,
+                                      target_id=after.id)
+        actor = await self._user_of(after.guild, entry)
+        if actor is None or actor.bot:
+            return
+        await self._process(after.guild, actor, 'guild_role_update',
+                            target_name=after.name, target_id=str(after.id),
+                            extra={'Новые права': ', '.join(added)})
+
     # ==================== ОБРАБОТКА / ЭСКАЛАЦИЯ ====================
 
     @staticmethod
@@ -516,11 +639,17 @@ class AntiLeak(commands.Cog):
             if time.time() < until:
                 logger.debug(f"[AntiLeak] {action_type} по {target_id} — подавлено "
                              f"(следствие собственной реакции)")
+                self._log_event('self_suppressed', action_type, 'подавлено',
+                                guild=guild, actor=actor,
+                                reason=f'событие по {target_id} вызвано реакцией антилива')
                 return
 
         # 1. Белый список: своих не трогаем (site-роли, доверенные роли, админы)
         if self._is_trusted(actor):
             logger.debug(f"[AntiLeak] {action_type} от доверенного {actor} — игнор")
+            self._log_event('trusted_ignored', action_type, 'доверенный участник',
+                            guild=guild, actor=actor,
+                            reason='founder/cofounder, роль модерации или Administrator')
             return
 
         weight = config.ANTILEAK_WEIGHTS.get(action_type, 10)
@@ -532,9 +661,17 @@ class AntiLeak(commands.Cog):
             logger.info(
                 f"[AntiLeak] GRACE: {actor} — {action_type}, score={short}/{long}, "
                 f"уровень={level or '—'}. Только лог (grace {config.ANTILEAK_GRACE_SECONDS}с)")
+            self._log_event('grace_ignored', action_type, 'grace period',
+                            guild=guild, actor=actor, score=max(short, long),
+                            short=short, long=long, count=short_count, level=level or '',
+                            reason=f'первые {config.ANTILEAK_GRACE_SECONDS}с после старта бота')
             return
         if level is None:
             logger.debug(f"[AntiLeak] {actor} — {action_type} (score {short}/{long}) ниже порога")
+            self._log_event('below_threshold', action_type, 'ниже порога',
+                            guild=guild, actor=actor, score=max(short, long),
+                            short=short, long=long, count=short_count,
+                            reason=f'вес события {weight}, порог не достигнут')
             return
 
         # 2. Требуем «всплеск»: одиночное рутинное действие не повод для реакции
@@ -543,12 +680,19 @@ class AntiLeak(commands.Cog):
                 and short_count < min_burst:
             logger.info(f"[AntiLeak] {actor} — {action_type}: одиночное действие "
                         f"({short_count}/{min_burst} в окне) — реакции нет")
+            self._log_event('burst_required', action_type, 'требуется всплеск',
+                            guild=guild, actor=actor, score=max(short, long),
+                            short=short, long=long, count=short_count, level=level,
+                            reason=f'{short_count}/{min_burst} действий в окне')
             return
 
         # 3. Режим настройки: только лог
         if getattr(config, 'ANTILEAK_DRY_RUN', False):
             logger.info(f"[AntiLeak] DRY-RUN: {actor} — {action_type}, level={level}, "
                         f"score={round(max(short, long))} — реакция отключена")
+            self._log_event('dry_run', action_type, 'dry-run: реакция отключена',
+                            guild=guild, actor=actor, score=max(short, long),
+                            short=short, long=long, count=short_count, level=level)
             return
 
         # Кулдаун алертов (эскалация на более высокий уровень его обходит)
@@ -563,9 +707,18 @@ class AntiLeak(commands.Cog):
 
         if within_cooldown and not (config.ANTILEAK_ESCALATION_BYPASS and escalation):
             logger.info(f"[AntiLeak] Кулдаун алерта {actor} ({level}) — пропускаю")
+            self._log_event('cooldown_skipped', action_type, 'кулдаун: пропуск',
+                            guild=guild, actor=actor, score=max(short, long),
+                            short=short, long=long, count=short_count, level=level,
+                            reason=f'прошло {int(now - prev_ts)}с из '
+                                   f'{config.ANTILEAK_ALERT_COOLDOWN}с; '
+                                   f'прошлый уровень: {prev_level or "—"}')
             return
         if within_cooldown and not escalation:
             # Тот же уровень в кулдауне — дедупликация
+            self._log_event('cooldown_duplicate', action_type, 'кулдаун: дубликат',
+                            guild=guild, actor=actor, score=max(short, long),
+                            short=short, long=long, count=short_count, level=level)
             return
 
         score = max(short, long)
@@ -581,7 +734,18 @@ class AntiLeak(commands.Cog):
         elif level == 'lockdown':
             saved_roles = await self._strip_all_roles(guild, actor)
             if not self._lockdown_mode:
-                await self._lockdown(guild)
+                await self._lockdown(guild, actor=actor,
+                                     reason=f'{action_type}, score={int(score)}')
+
+        reaction_label = {
+            'warn': 'уведомление',
+            'strip': 'снятие опасных ролей',
+            'lockdown': 'LOCKDOWN',
+        }.get(level, level or '—')
+        self._log_event('reaction_applied', action_type, f'реакция: {reaction_label}',
+                        guild=guild, actor=actor, score=score, short=short, long=long,
+                        count=short_count, level=level,
+                        extra={'Снято ролей': len(saved_roles)})
 
         # Собираем жертв для банов/киков
         if victim_ids is None and action_type in ('member_ban_add', 'member_kick'):
@@ -619,10 +783,27 @@ class AntiLeak(commands.Cog):
                 'response_level': level,
                 'score': int(score),
             }
+            alert_saved = True
             try:
                 self.db.add_antileak_alert(alert_data)
             except Exception as e:
+                alert_saved = False
                 logger.error(f"[AntiLeak] Ошибка сохранения алерта: {e}")
+
+            if alert_saved:
+                self._log_event('alert_created', action_type, 'алерт создан',
+                                guild=guild, actor=actor, score=score,
+                                short=short, long=long, count=short_count,
+                                level=level, alert_id=alert_id,
+                                reason=f'порог {alert_data["threshold"]}',
+                                extra={'Сохранено ролей': len(saved_roles),
+                                       'Жертв': len(victim_ids or []),
+                                       'Всего действий': alert_data['action_count']})
+            else:
+                self._log_event('alert_save_error', action_type, 'ошибка сохранения алерта',
+                                guild=guild, actor=actor, score=score,
+                                short=short, long=long, count=short_count,
+                                level=level, alert_id=alert_id)
 
             self._alert_cooldown[user_id] = {'ts': now, 'level': level}
             self._current_alerts[alert_id] = alert_data
@@ -689,7 +870,7 @@ class AntiLeak(commands.Cog):
 
     # ==================== LOCKDOWN ====================
 
-    async def _lockdown(self, guild):
+    async def _lockdown(self, guild, actor=None, reason=''):
         """Режим блокировки: @everyone теряет отправку сообщений; slowmode 3600."""
         backup = {}
         try:
@@ -724,10 +905,15 @@ class AntiLeak(commands.Cog):
                 'locked_at': datetime.utcnow().isoformat(),
             })
             logger.warning(f"[AntiLeak] 🔴 LOCKDOWN включён ({len(backup)} каналов)")
+            self._log_event('lockdown_enabled', '', 'lockdown включён',
+                            guild=guild, actor=actor, level='lockdown',
+                            reason=reason, extra={'Каналов': len(backup)})
         except Exception as e:
             logger.error(f"[AntiLeak] Ошибка lockdown: {e}")
+            self._log_event('lockdown_error', '', 'ошибка lockdown',
+                            guild=guild, actor=actor, level='lockdown', reason=str(e))
 
-    async def _unlock(self, guild):
+    async def _unlock(self, guild, actor=None, reason=''):
         """Снимает lockdown и восстанавливает исходные права."""
         backup = self._lockdown_backup
         try:
@@ -754,8 +940,13 @@ class AntiLeak(commands.Cog):
             self._self_edit_until = time.time() + 30
             self.db.set_antileak_state('lockdown', {})
             logger.warning(f"[AntiLeak] 🟢 LOCKDOWN снят (восстановлено {restored} каналов)")
+            self._log_event('lockdown_disabled', '', 'lockdown снят',
+                            guild=guild, actor=actor,
+                            reason=reason, extra={'Восстановлено каналов': restored})
         except Exception as e:
             logger.error(f"[AntiLeak] Ошибка unlock: {e}")
+            self._log_event('unlock_error', '', 'ошибка unlock',
+                            guild=guild, actor=actor, reason=str(e))
 
     # ==================== ОЧЕРЕДЬ ДЕЙСТВИЙ (бот ← сайт) ====================
 
@@ -773,6 +964,10 @@ class AntiLeak(commands.Cog):
                 self.db.mark_antileak_action_done(act['id'], success=ok)
             except Exception as e:
                 logger.error(f"[AntiLeak] Ошибка исполнения действия #{act.get('id')}: {e}")
+                self._log_event('queue_error', str(act.get('action') or ''),
+                                'ошибка исполнения действия',
+                                actor=act.get('created_by'),
+                                alert_id=str(act.get('alert_id') or ''), reason=str(e))
                 self.db.mark_antileak_action_done(act['id'], success=False)
 
     async def _execute_action(self, act):
@@ -782,6 +977,10 @@ class AntiLeak(commands.Cog):
         alert = payload.get('alert') or {}
         guild = self.bot.get_guild(int(config.GUILD_ID)) if config.GUILD_ID else None
         user_id = alert.get('user_id')
+        decided_by = act.get('created_by') or 'система'
+        alert_id = str(act.get('alert_id') or '')
+        saved_role_ids = []
+        victim_ids = []
 
         if action == 'reject':
             # Ложное срабатывание: вернуть роли + снять lockdown
@@ -810,7 +1009,13 @@ class AntiLeak(commands.Cog):
                     except Exception:
                         pass
             if self._lockdown_mode and guild:
-                await self._unlock(guild)
+                await self._unlock(guild, actor=decided_by, reason='алерт отклонён')
+            self._log_event('action_reject', str(alert.get('action_type') or ''),
+                            'алерт отклонён', guild=guild, actor=decided_by,
+                            score=alert.get('score'), level=alert.get('response_level') or '',
+                            alert_id=alert_id,
+                            reason='ложное срабатывание: роли восстановлены, lockdown снят',
+                            extra={'Восстановлено ролей': len(saved_role_ids or [])})
             return True
 
         if action == 'confirm':
@@ -841,20 +1046,33 @@ class AntiLeak(commands.Cog):
                     pass
             await self._dm_recovery_to_victims(guild, victim_ids or [])
             if self._lockdown_mode and guild:
-                await self._unlock(guild)
+                await self._unlock(guild, actor=decided_by, reason='алерт подтверждён')
+            self._log_event('action_confirm', str(alert.get('action_type') or ''),
+                            'алерт подтверждён', guild=guild, actor=decided_by,
+                            score=alert.get('score'), level=alert.get('response_level') or '',
+                            alert_id=alert_id,
+                            reason='саботаж подтверждён: бан виновника, откат жертв',
+                            extra={'Жертв': len(victim_ids or []), 'Бан ID': str(user_id or '')})
             return True
 
         if action == 'lockdown' and guild:
             if not self._lockdown_mode:
-                await self._lockdown(guild)
+                await self._lockdown(guild, actor=decided_by, reason='решение через сайт/очередь')
+            self._log_event('action_lockdown', '', 'lockdown включён (очередь)',
+                            guild=guild, actor=decided_by, level='lockdown')
             return True
 
         if action == 'unlock' and guild:
             if self._lockdown_mode:
-                await self._unlock(guild)
+                await self._unlock(guild, actor=decided_by, reason='решение через сайт/очередь')
+            self._log_event('action_unlock', '', 'lockdown снят (очередь)',
+                            guild=guild, actor=decided_by)
             return True
 
         logger.warning(f"[AntiLeak] Неизвестное действие в очереди: {action}")
+        self._log_event('action_unknown', str(action or ''), 'неизвестное действие',
+                        guild=guild, actor=decided_by, alert_id=alert_id,
+                        reason='действие из очереди не распознано')
         return False
 
     async def _dm_recovery_to_victims(self, guild, victim_ids):
@@ -931,6 +1149,9 @@ class AntiLeak(commands.Cog):
             await log_channel.send(embed=embed, view=view)
         except Exception as e:
             logger.error(f"[AntiLeak] Ошибка отправки Discord-алерта: {e}")
+            self._log_event('discord_alert_error', action_type,
+                            'ошибка уведомления в Discord', guild=guild, actor=actor,
+                            score=score, level=level, alert_id=alert_id or '', reason=str(e))
 
     async def _notify_actor(self, guild, actor, action_type, level, score):
         """ЛС нарушителю с описанием уровня и что делать."""
@@ -973,7 +1194,10 @@ class AntiLeak(commands.Cog):
             'details': {'reason': reason}, 'saved_roles': [], 'victim_ids': [],
             'guild_id': str(ctx.guild.id), 'response_level': 'lockdown', 'score': 999,
         })
-        await self._lockdown(ctx.guild)
+        await self._lockdown(ctx.guild, actor=ctx.author, reason=reason)
+        self._log_event('manual_lockdown', 'manual_lockdown', 'ручной lockdown',
+                        guild=ctx.guild, actor=ctx.author, level='lockdown', score=999,
+                        reason=reason)
         await ctx.send("🔴 **LOCKDOWN включён вручную.** Каналы заблокированы. `.unlock` — снять.", ephemeral=False)
 
     @commands.hybrid_command(name='unlock', description='Снять lockdown и восстановить права каналов')
@@ -982,7 +1206,9 @@ class AntiLeak(commands.Cog):
         if not self._lockdown_mode:
             await ctx.send("✅ Lockdown не активен.", ephemeral=True)
             return
-        await self._unlock(ctx.guild)
+        await self._unlock(ctx.guild, actor=ctx.author, reason='ручная команда .unlock')
+        self._log_event('manual_unlock', '', 'ручной unlock',
+                        guild=ctx.guild, actor=ctx.author, reason='команда .unlock')
         await ctx.send("🟢 **LOCKDOWN снят.** Права каналов восстановлены.", ephemeral=False)
 
     @commands.hybrid_command(name='antileakstatus', description='Статус системы Антилив')
