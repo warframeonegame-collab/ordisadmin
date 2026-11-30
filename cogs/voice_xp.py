@@ -6,6 +6,9 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# Минуты, на которых переключаются голосовые достижения.
+VOICE_ACHIEVEMENT_MINUTES = (60, 600, 1500, 3000, 6000)
+
 
 class VoiceXP(commands.Cog):
     """Система начисления опыта за нахождение в голосовых каналах."""
@@ -51,7 +54,7 @@ class VoiceXP(commands.Cog):
                 if voice.self_deaf or voice.deaf:
                     continue
 
-                # Начисляем опыт (единый read-modify-write + голосовые достижения)
+                # Начисляем опыт (единый read-modify-write + голосовые минуты)
                 try:
                     level_up, new_level, minutes = self.db.add_voice_xp(
                         member.id, config.XP_PER_VOICE)
@@ -61,6 +64,14 @@ class VoiceXP(commands.Cog):
                             await leveling.maybe_award_level(member.id, new_level)
                         logger.info(f"[VoiceXP] {member} достиг уровня {new_level} "
                                     f"({minutes} мин в голосе)")
+
+                    # На порогах (и при новом уровне) догоняем достижения централизованно.
+                    # Остальные пропущенные флаги подхватит ретро-проверка каждые 15 мин.
+                    if level_up or minutes in VOICE_ACHIEVEMENT_MINUTES:
+                        achievements = self.bot.get_cog("Achievements")
+                        if achievements:
+                            await achievements.sync_achievements(
+                                member.id, member=member, notify=True)
                 except Exception as e:
                     logging.error(f"[VoiceXP] Ошибка начисления XP пользователю {member.id}: {e}")
 

@@ -443,14 +443,13 @@ class Verification(commands.Cog):
 
         self.db.update_user(user_id, questionnaire=questionnaire_data)
 
-        # Достижение «Первая анкета»
-        try:
-            ach = (self.db.get_user(user_id).get('achievements') or {})
-            if not ach.get('first_questionnaire'):
-                ach['first_questionnaire'] = True
-                self.db.update_user(user_id, achievements=ach)
-        except Exception as e:
-            logger.error(f"[Questionnaire] Не удалось записать достижение first_questionnaire: {e}")
+        # Централизованная проверка: анкета + всё остальное, что уже выполнено.
+        achievements_cog = self.bot.get_cog("Achievements")
+        if achievements_cog:
+            try:
+                await achievements_cog.sync_achievements(user_id, member=member, notify=True)
+            except Exception as e:
+                logger.error(f"[Questionnaire] Не удалось синхронизировать достижения: {e}")
 
         # Если пользователь указал имя — добавляем его в скобках к нику на сервере
         real_name = (answers.get('name') or '').strip()

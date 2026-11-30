@@ -262,6 +262,16 @@ class ProfileSystem(commands.Cog):
             ]
         }
 
+    async def _sync_achievements(self, member):
+        """Немедленно проверить достижения после реального изменения профиля."""
+        cog = self.bot.get_cog("Achievements")
+        if not cog:
+            return
+        try:
+            await cog.sync_achievements(member.id, member=member, notify=True)
+        except Exception as e:
+            logging.error(f"[Profile] Не удалось синхронизировать достижения {member.id}: {e}")
+
     # Метод, который будет выполняться перед каждой командой
     async def cog_before_invoke(self, ctx):
         """Проверяет, разрешена ли команда в данном канале."""
@@ -349,11 +359,13 @@ class ProfileSystem(commands.Cog):
         except Exception as e:
             logging.debug(f"[Profile] Карточка не собралась: {e}")
 
-        # Создаём embed достижений
+        # Создаём embed достижений (внутри — догоняющая проверка без ЛС-спама)
         achievements_cog = self.bot.get_cog("Achievements")
         achievements_embed = None
         if achievements_cog:
             achievements_embed = await achievements_cog.get_achievements_embed(member, ctx.author)
+            # Проверка могла выдать новые достижения — обновляем данные для кнопки.
+            user = self.db.get_user(member.id) or user
 
         # Создаём embed варнов
         warns_embed = self._build_warns_embed(member, ctx.author, user)
@@ -508,6 +520,7 @@ class ProfileSystem(commands.Cog):
                 update_data['level'] = new_level
 
             self.db.update_user(member.id, **update_data)
+            await self._sync_achievements(member)
 
             parts = []
             if 'position' in update_data:
@@ -542,6 +555,7 @@ class ProfileSystem(commands.Cog):
                 return
 
             self.db.update_user(member.id, subdivision=subdivision.strip())
+            await self._sync_achievements(member)
             await ctx.send(f"✅ Подразделение для {member.name} установлено: {subdivision}", ephemeral=True, delete_after=5)
         except Exception as e:
             await ctx.send(f"❌ Ошибка при установке подразделения: {str(e)}")
@@ -596,19 +610,19 @@ class LevelingSystem(commands.Cog):
             print(f"Ошибка при добавлении опыта: {str(e)}")
 
     async def _notify_level_up(self, user_id, new_level):
-        """Уведомление о повышении уровня + награда ролью при достижении порогов."""
-        try:
-            member = self.bot.get_user(user_id)
-            MILESTONE_LEVELS = {15, 25, 50, 75, 100}
-            if member and new_level in MILESTONE_LEVELS:
-                await member.send(f"🎉 Поздравляем! Вы достигли уровня {new_level}!")
-                user_achievements = self.db.get_user(user_id).get('achievements', {})
-                user_achievements[str(new_level)] = True
-                self.db.update_user(user_id, achievements=user_achievements)
-        except Exception as e:
-            print(f"Ошибка при уведомлении о повышении уровня: {str(e)}")
-
+        """Награда ролью + централизованная проверка и выдача достижений."""
         await self.maybe_award_level(user_id, new_level)
+
+        achievements_cog = self.bot.get_cog("Achievements")
+        if not achievements_cog:
+            return
+        try:
+            guild = self.bot.get_guild(config.GUILD_ID) if config.GUILD_ID else None
+            member = guild.get_member(int(user_id)) if guild else None
+            member = member or self.bot.get_user(int(user_id))
+            await achievements_cog.sync_achievements(user_id, member=member, notify=True)
+        except Exception as e:
+            logging.error(f"[Levels] Не удалось синхронизировать достижения {user_id}: {e}")
 
     async def maybe_award_level(self, user_id, new_level):
         """Выдаёт роли-награды за уровни (config.LEVEL_ROLE_REWARDS).
@@ -622,7 +636,6 @@ class LevelingSystem(commands.Cog):
         if member is None or member.bot:
             return
 
-        achievements = None
         for threshold, role_name in sorted(config.LEVEL_ROLE_REWARDS.items()):
             if new_level < threshold:
                 continue
@@ -636,17 +649,13 @@ class LevelingSystem(commands.Cog):
                         reason=f"Авто-роль за {threshold} уровень"
                     )
                 await member.add_roles(role, reason=f"Достигнут {threshold} уровень")
-                if achievements is None:
-                    achievements = self.db.get_user(user_id).get('achievements', {}) or {}
-                achievements[f'role_{threshold}'] = True
                 logging.info(f"[Levels] {member} получил роль '{role_name}' (уровень {new_level})")
+                # Флаг achievements['role_N'] выставляет Achievements.sync_achievements
+                # после выдачи роли — там же уходит ЛС с новым достижением.
             except discord.Forbidden:
                 logging.warning(f"[Levels] Нет прав добавить роль '{role_name}' участнику {member}")
             except Exception as e:
                 logging.error(f"[Levels] Ошибка выдачи роли за уровень: {e}")
-
-        if achievements is not None:
-            self.db.update_user(user_id, achievements=achievements)
 
     @commands.Cog.listener()
     async def on_message(self, message):

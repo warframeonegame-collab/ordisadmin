@@ -282,7 +282,8 @@ class Database:
         """Единый read-modify-write для голосового XP.
 
         Начисляет XP/уровень (как add_xp) и инкрементирует achievements['voice_minutes'].
-        Автоматически проставляет достижения 'voice10' (600 минут) и 'voice50' (3000 минут).
+        Флаги голосовых достижений выставляет Achievements.sync_achievements —
+        здесь сохраняются только сырые минуты, без точечных записей.
         Возвращает (level_up: bool, new_level: int, minutes_total: int).
         """
         if not self.enabled:
@@ -305,12 +306,6 @@ class Database:
         achievements = user.get('achievements') or {}
         minutes_total = int(achievements.get('voice_minutes') or 0) + int(minutes)
         achievements['voice_minutes'] = minutes_total
-        if minutes_total >= 600 and not achievements.get('voice10'):
-            achievements['voice10'] = True
-            logger.info(f"[VoiceXP] Достижение 'voice10' для {user_id} ({minutes_total} мин)")
-        if minutes_total >= 3000 and not achievements.get('voice50'):
-            achievements['voice50'] = True
-            logger.info(f"[VoiceXP] Достижение 'voice50' для {user_id} ({minutes_total} мин)")
 
         self.update_user(user_id, xp=new_xp, level=current_level, achievements=achievements)
         return current_level > old_level, current_level, minutes_total
