@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import logging
+import re
 import requests
 import secrets
 from datetime import datetime, timedelta
@@ -480,7 +481,8 @@ def members():
         members_list.sort(key=lambda x: str(x.get(sort_by, '') or '').lower(), reverse=reverse)
     
     return render_template('members.html', members=members_list, search=search, 
-                         sort_by=sort_by, order=order, role=session.get('role', 'user'))
+                         sort_by=sort_by, order=order, role=session.get('role', 'user'),
+                         can_kick_ban=has_permission(session['user_id'], 'members_kick_ban'))
 
 @app.route('/member/<user_id>')
 @login_required
@@ -503,7 +505,8 @@ def member_detail(user_id):
     user_data['avatar'] = avatar
     
     return render_template('member.html', member_id=user_id, member=user_data, 
-                         role=session.get('role', 'user'))
+                         role=session.get('role', 'user'),
+                         can_kick_ban=has_permission(session['user_id'], 'members_kick_ban'))
 
 @app.route('/leaderboard')
 @login_required
@@ -1479,6 +1482,7 @@ def api_roles_create():
         'members_edit': permissions.get('members_edit', False),
         'logs_view': permissions.get('logs_view', False),
         'commands_use': permissions.get('commands_use', False),
+        'members_kick_ban': permissions.get('members_kick_ban', False),
         'timers_view': permissions.get('timers_view', True),
         'roles_manage': permissions.get('roles_manage', False),
         'settings_manage': permissions.get('settings_manage', False),
@@ -1635,6 +1639,80 @@ def api_execute_command():
         return jsonify({'error': 'Ошибка записи команды'}), 500
     
     return jsonify({'success': True, 'message': 'Команда отправлена боту на выполнение'})
+
+def parse_discord_ids(raw_ids):
+    """Парсит список Discord ID из строки или массива. Возвращает (ids, error)."""
+    if isinstance(raw_ids, list):
+        parts = raw_ids
+    elif isinstance(raw_ids, str):
+        parts = re.split(r'[\s,;]+', raw_ids.strip())
+    else:
+        return [], 'Некорректный список ID'
+
+    ids = []
+    seen = set()
+    for part in parts:
+        part = str(part).strip().strip('<@!>')
+        if not part:
+            continue
+        if not part.isdigit() or len(part) > 20:
+            return [], f'Некорректный Discord ID: {part}'
+        if part in seen:
+            continue
+        seen.add(part)
+        ids.append(part)
+        if len(ids) > 100:
+            return [], 'Можно указать не более 100 ID'
+
+    if not ids:
+        return [], 'Укажите хотя бы один Discord ID'
+    return ids, None
+
+@app.route('/api/moderation/discord', methods=['POST'])
+@login_required
+@permission_required('members_kick_ban')
+def api_discord_moderation():
+    """Ставит в очередь боту кик/бан участников Discord по списку ID."""
+    data = request.json or {}
+    action = str(data.get('action', '')).strip().lower()
+    if action not in ('kick', 'ban'):
+        return jsonify({'error': 'Действие должно быть kick или ban'}), 400
+
+    ids, error = parse_discord_ids(data.get('user_ids'))
+    if error:
+        return jsonify({'error': error}), 400
+
+    reason = str(data.get('reason', '')).replace('\r', ' ').replace('\n', ' ').strip()
+    if not reason:
+        return jsonify({'error': 'Укажите причину'}), 400
+    reason = reason[:500]
+
+    username = session.get('username', 'Unknown')
+    command = f"webmod {action} {','.join(ids)} | {reason}"
+
+    logs_manager.log_site_action(
+        action=f'Discord {action}',
+        description=f'ID: {", ".join(ids)} | Причина: {reason}',
+        user_id=session.get('user_id', ''),
+        user_name=username
+    )
+
+    try:
+        get_db().add_pending_command(
+            command=command,
+            channel_id=config.LOG_CHANNEL_ID,
+            executor=username,
+            executor_id=session.get('user_id', ''),
+        )
+    except Exception as e:
+        logging.error(f"Не удалось поставить кик/бан в очередь: {e}")
+        return jsonify({'error': 'Ошибка записи команды'}), 500
+
+    return jsonify({
+        'success': True,
+        'message': f'Команда на {action} отправлена боту: {len(ids)} чел.',
+        'count': len(ids),
+    })
 
 @app.route('/api/logs')
 @login_required

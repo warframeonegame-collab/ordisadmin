@@ -84,6 +84,14 @@
                     <button type="button" class="btn btn-sm btn-outline-danger" onclick="quickAction('ban')" title="Штрафная роль">
                         <i class="fas fa-ban"></i>
                     </button>
+                    {% if can_kick_ban %}
+                    <button type="button" class="btn btn-sm btn-outline-warning" onclick="quickAction('discordkick')" title="Кик из Discord">
+                        <i class="fas fa-door-open"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="quickAction('discordban')" title="Бан в Discord">
+                        <i class="fas fa-user-slash"></i>
+                    </button>
+                    {% endif %}
                     <button type="button" class="btn btn-sm btn-outline-info" onclick="quickAction('botmsg')" title="Отправить ЛС">
                         <i class="fas fa-envelope"></i>
                     </button>
@@ -306,11 +314,12 @@ function quickAction(action) {
     const names = {
         'warn': 'Выдать предупреждение', 'unwarn': 'Снять предупреждение',
         'mute --chat': 'Мут чат', 'mute --voice': 'Мут голос', 'unmute': 'Размут',
-        'ban': 'Штрафная роль', 'unban': 'Снять штрафную', 'botmsg': 'Отправить ЛС'
+        'ban': 'Штрафная роль', 'unban': 'Снять штрафную', 'botmsg': 'Отправить ЛС',
+        'discordkick': 'Кик из Discord', 'discordban': 'Бан в Discord'
     };
     document.getElementById('qaTitle').innerHTML = '<i class="fas fa-terminal"></i> ' + (names[action] || action);
     
-    const needsReason = ['warn', 'unwarn', 'mute', 'ban', 'botmsg'].some(a => action.startsWith(a));
+    const needsReason = ['warn', 'unwarn', 'mute', 'ban', 'botmsg', 'discordkick', 'discordban'].some(a => action.startsWith(a));
     const needsDuration = action.startsWith('mute');
     document.getElementById('qaReasonSection').style.display = needsReason ? 'block' : 'none';
     document.getElementById('qaDurationSection').style.display = needsDuration ? 'block' : 'none';
@@ -340,7 +349,7 @@ async function executeQuickAction() {
     const btn = document.getElementById('qaExecBtn');
     
     if (currentAction !== 'unmute' && currentAction !== 'unban' && currentAction !== 'unwarn' && !reason) {
-        if (['warn', 'mute', 'ban'].some(a => currentAction.startsWith(a))) {
+        if (['warn', 'mute', 'ban', 'discordkick', 'discordban'].some(a => currentAction.startsWith(a))) {
             status.innerHTML = '<div class="alert alert-danger py-1">Укажите причину!</div>';
             return;
         }
@@ -353,20 +362,32 @@ async function executeQuickAction() {
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
     
-    let cmd;
-    if (currentAction === 'botmsg') {
-        cmd = `botmsg <@${memberId}> ${reason}`;
+    let requestUrl = '/api/execute';
+    let payload;
+    if (currentAction === 'discordkick' || currentAction === 'discordban') {
+        requestUrl = '/api/moderation/discord';
+        payload = {
+            action: currentAction === 'discordkick' ? 'kick' : 'ban',
+            user_ids: memberId,
+            reason: reason
+        };
     } else {
-        cmd = `.${currentAction} <@${memberId}>`;
-        if (duration) cmd = `.${currentAction} ${duration} <@${memberId}>`;
-        if (reason) cmd += ` ${reason}`;
+        let cmd;
+        if (currentAction === 'botmsg') {
+            cmd = `botmsg <@${memberId}> ${reason}`;
+        } else {
+            cmd = `.${currentAction} <@${memberId}>`;
+            if (duration) cmd = `.${currentAction} ${duration} <@${memberId}>`;
+            if (reason) cmd += ` ${reason}`;
+        }
+        payload = { command: cmd };
     }
     
     try {
-        const resp = await fetch('/api/execute', {
+        const resp = await fetch(requestUrl, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ command: cmd })
+            body: JSON.stringify(payload)
         });
         const data = await resp.json();
         if (resp.ok) {

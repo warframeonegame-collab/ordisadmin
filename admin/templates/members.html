@@ -74,6 +74,38 @@
 </div>
 {% endif %}
 
+{% if can_kick_ban %}
+<!-- Кик/бан участников Discord -->
+<div class="modal fade" id="moderationModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mod-modal-title"><i class="fas fa-door-open"></i> Кик из Discord</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-3">Укажите Discord ID через запятые, пробелы или с новой строки. Можно отметить участников в таблице.</p>
+                <div class="mb-3">
+                    <label class="form-label">Discord ID</label>
+                    <textarea class="form-control" id="mod-ids" rows="4" placeholder="например: 436827887165898752, 123456789012345678"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Причина</label>
+                    <textarea class="form-control" id="mod-reason" rows="2" maxlength="500" placeholder="Укажите причину"></textarea>
+                </div>
+                <div id="mod-status"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-warning" onclick="executeModeration()" id="mod-exec-btn">
+                    <i class="fas fa-paper-plane"></i> Выполнить
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Поиск и сортировка -->
 <div class="card mb-4">
     <div class="card-body py-2">
@@ -97,6 +129,18 @@
     </div>
 </div>
 
+{% if can_kick_ban %}
+<div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+    <button class="btn btn-sm btn-outline-warning" onclick="openModerationModal('kick')">
+        <i class="fas fa-door-open"></i> Кик выбранных
+    </button>
+    <button class="btn btn-sm btn-outline-danger" onclick="openModerationModal('ban')">
+        <i class="fas fa-ban"></i> Бан выбранных
+    </button>
+    <span class="text-muted small">Или введите список ID в открывшемся окне</span>
+</div>
+{% endif %}
+
 <!-- Таблица участников -->
 <div class="card">
     <div class="card-body">
@@ -105,6 +149,11 @@
             <table class="table table-dark table-hover align-middle mb-0">
                 <thead>
                     <tr>
+                        {% if can_kick_ban %}
+                        <th style="width: 38px;">
+                            <input type="checkbox" id="checkAll" class="member-check" title="Выбрать всех" onclick="toggleAll(this)">
+                        </th>
+                        {% endif %}
                         <th style="width: 40px;">#</th>
                         <th>Участник</th>
                         <th>LVL</th>
@@ -122,6 +171,9 @@
                     {% set need = (m_level + 1) * (m_level + 1) * 100 %}
                     {% set pct = (m_xp / need * 100) | round | int %}
                     <tr class="{{ 'table-danger' if member.banned }} {{ 'row-top' + loop.index|string if loop.index <= 3 else '' }}" style="cursor: pointer;" onclick="location.href=this.dataset.href" data-href="{{ url_for('member_detail', user_id=member.id) }}">
+                        {% if can_kick_ban %}
+                        <td><input type="checkbox" class="member-check" value="{{ member.id }}" onclick="event.stopPropagation()"></td>
+                        {% endif %}
                         <td class="rank-medal text-muted small">
                             {% if loop.index == 1 %}🥇
                             {% elif loop.index == 2 %}🥈
@@ -181,8 +233,80 @@
 {% block scripts %}
 <style>
 .table-dark tbody tr { transition: background 0.15s ease; }
+.member-check { width: 1.1rem; height: 1.1rem; accent-color: var(--cyan); cursor: pointer; }
 </style>
 <script>
+// ========== КИК / БАН ИЗ DISCORD ==========
+let currentModAction = 'kick';
+
+function toggleAll(box) {
+    document.querySelectorAll('.member-check').forEach(cb => {
+        if (cb.id !== 'checkAll') cb.checked = box.checked;
+    });
+}
+
+function openModerationModal(action) {
+    currentModAction = action;
+    const isBan = action === 'ban';
+    document.getElementById('mod-modal-title').innerHTML =
+        '<i class="fas fa-' + (isBan ? 'ban' : 'door-open') + '"></i> ' +
+        (isBan ? 'Бан в Discord' : 'Кик из Discord');
+    const execBtn = document.getElementById('mod-exec-btn');
+    execBtn.className = 'btn ' + (isBan ? 'btn-danger' : 'btn-warning');
+
+    const selected = Array.from(document.querySelectorAll('.member-check:checked'))
+        .filter(cb => cb.id !== 'checkAll')
+        .map(cb => cb.value);
+    document.getElementById('mod-ids').value = selected.join('\n');
+    document.getElementById('mod-reason').value = '';
+    document.getElementById('mod-status').innerHTML = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('moderationModal')).show();
+}
+
+async function executeModeration() {
+    const idsRaw = document.getElementById('mod-ids').value.trim();
+    const reason = document.getElementById('mod-reason').value.trim();
+    const status = document.getElementById('mod-status');
+    const btn = document.getElementById('mod-exec-btn');
+
+    if (!idsRaw) {
+        status.innerHTML = '<div class="alert alert-danger py-1">Укажите ID или выберите участников в таблице</div>';
+        return;
+    }
+    if (!reason) {
+        status.innerHTML = '<div class="alert alert-danger py-1">Укажите причину</div>';
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Отправка...';
+    status.innerHTML = '';
+
+    try {
+        const resp = await fetch('/api/moderation/discord', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({action: currentModAction, user_ids: idsRaw, reason: reason})
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+            status.innerHTML = '<div class="alert alert-success py-1"><i class="fas fa-check"></i> ' + data.message + '</div>';
+            showToast(data.message, 'success');
+            setTimeout(() => {
+                bootstrap.Modal.getInstance(document.getElementById('moderationModal'))?.hide();
+            }, 1200);
+        } else {
+            status.innerHTML = '<div class="alert alert-danger py-1">' + (data.error || 'Ошибка') + '</div>';
+            showToast(data.error || 'Ошибка', 'danger');
+        }
+    } catch (e) {
+        status.innerHTML = '<div class="alert alert-danger py-1">Ошибка сети: ' + e.message + '</div>';
+        showToast('Ошибка сети: ' + e.message, 'danger');
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-paper-plane"></i> Выполнить';
+}
+
 async function addMember() {
     const input = document.getElementById('add-member-id');
     const status = document.getElementById('add-member-status');

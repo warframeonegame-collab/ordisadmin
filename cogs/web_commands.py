@@ -1,6 +1,7 @@
 import discord
 from discord.ext import commands, tasks
 import logging
+import re
 from datetime import datetime
 
 from utils.database import Database
@@ -43,7 +44,12 @@ class WebCommands(commands.Cog):
                 return
             
             guild = channel.guild
-            
+
+            # Кик/бан из админки идёт отдельным форматом, не через конвертеры команд
+            if command_text.strip().lower().startswith('webmod'):
+                await self._execute_webmod(guild, channel, command_text, executor, executor_id)
+                return
+
             # Определяем реального исполнителя из участников гильдии
             fake_author = None
             if executor_id:
@@ -125,6 +131,117 @@ class WebCommands(commands.Cog):
             except:
                 pass
     
+    async def _execute_webmod(self, guild, channel, command_text, executor, executor_id):
+        """Кик/бан по списку ID из админки.
+
+        Формат: webmod <kick|ban> <id,id,id> | <причина>
+        """
+        parts = command_text.strip().split(None, 2)
+        if len(parts) < 3:
+            await channel.send(embed=discord.Embed(
+                title="❌ Ошибка",
+                description="Неверный формат команды webmod",
+                color=discord.Color.red()
+            ))
+            return
+
+        action = parts[1].lower()
+        if action not in ('kick', 'ban'):
+            await channel.send(embed=discord.Embed(
+                title="❌ Ошибка",
+                description=f"Неизвестное действие webmod: {action}",
+                color=discord.Color.red()
+            ))
+            return
+
+        rest = parts[2]
+        ids_raw, reason = rest.split('|', 1) if '|' in rest else (rest, '')
+        reason = reason.strip()
+        if not reason:
+            await channel.send(embed=discord.Embed(
+                title="❌ Ошибка",
+                description="Для кика/бана обязательна причина",
+                color=discord.Color.red()
+            ))
+            return
+        reason = reason[:512]
+
+        ids = []
+        seen = set()
+        for token in re.split(r'[\s,;]+', ids_raw.strip()):
+            token = token.strip().strip('<@!>')
+            if not token.isdigit() or token in seen:
+                continue
+            seen.add(token)
+            ids.append(int(token))
+
+        if not ids:
+            await channel.send(embed=discord.Embed(
+                title="❌ Ошибка",
+                description="Список ID пуст или содержит некорректные значения",
+                color=discord.Color.red()
+            ))
+            return
+
+        # Нельзя кикнуть/забанить владельца, бота или самого себя
+        protected = {guild.owner_id, self.bot.user.id}
+        if str(executor_id).isdigit():
+            protected.add(int(executor_id))
+
+        results = []
+        for uid in ids:
+            label = f'<@{uid}> (`{uid}`)'
+            if uid in protected:
+                results.append(f'⏭️ {label} — пропущен (владелец / бот / исполнитель)')
+                continue
+
+            member = guild.get_member(uid)
+            try:
+                if action == 'kick':
+                    if not member:
+                        try:
+                            member = await guild.fetch_member(uid)
+                        except discord.NotFound:
+                            member = None
+                    if not member:
+                        results.append(f'⚠️ {label} — не найден на сервере')
+                        continue
+                    await member.kick(reason=reason)
+                    results.append(f'✅ {label} — кикнут')
+                else:
+                    try:
+                        if member:
+                            await member.ban(reason=reason, delete_message_seconds=0)
+                        else:
+                            await guild.ban(discord.Object(id=uid), reason=reason,
+                                            delete_message_seconds=0)
+                    except TypeError:
+                        # discord.py < 2.4: только delete_message_days
+                        if member:
+                            await member.ban(reason=reason, delete_message_days=0)
+                        else:
+                            await guild.ban(discord.Object(id=uid), reason=reason,
+                                            delete_message_days=0)
+                    results.append(f'✅ {label} — забанен')
+            except discord.Forbidden:
+                results.append(f'❌ {label} — недостаточно прав бота')
+            except discord.NotFound:
+                results.append(f'⚠️ {label} — не найден на сервере')
+            except Exception as e:
+                results.append(f'❌ {label} — {str(e)[:100]}')
+
+        title = '✅ Кик из Discord' if action == 'kick' else '✅ Бан в Discord'
+        embed = discord.Embed(
+            title=title,
+            description='\n'.join(results)[:4000] or 'Нет результатов',
+            color=discord.Color.green() if action == 'kick' else discord.Color.red()
+        )
+        embed.add_field(name='Инициатор (сайт)', value=str(executor)[:256], inline=True)
+        embed.add_field(name='Причина', value=reason[:1024], inline=False)
+        embed.timestamp = datetime.utcnow()
+        await channel.send(embed=embed)
+        logging.info(f"[WebCommands] webmod {action}: {len(ids)} ID от {executor} / {executor_id}")
+
     async def _send_bot_message(self, guild, channel, command_text, executor, executor_id):
         """Отправляет сообщение от имени бота в ЛС пользователю.
         Формат: botmsg <@user> сообщение

@@ -114,6 +114,7 @@
                     ('members_edit', 'Редактирование участников'),
                     ('logs_view', 'Просмотр логов'),
                     ('commands_use', 'Использование команд'),
+                    ('members_kick_ban', 'Кик/бан Discord'),
                     ('timers_view', 'Просмотр таймеров'),
                     ('roles_manage', 'Управление ролями'),
                     ('settings_manage', 'Настройки сайта'),
@@ -176,6 +177,7 @@
                         ('members_edit', 'Редактирование'),
                         ('logs_view', 'Логи'),
                         ('commands_use', 'Команды'),
+                        ('members_kick_ban', 'Кик/бан Discord'),
                         ('timers_view', 'Таймеры'),
                         ('roles_manage', 'Роли'),
                         ('settings_manage', 'Настройки'),
@@ -348,7 +350,7 @@ document.getElementById('createRoleForm')?.addEventListener('submit', async (e) 
     const roleDisplay = formData.get('role_display');
     
     const permissions = {};
-    const permKeys = ['dashboard', 'members_view_own', 'members_view_all', 'members_edit', 'logs_view', 'commands_use', 'timers_view', 'roles_manage', 'settings_manage', 'questionnaires_view', 'rules_edit'];
+    const permKeys = ['dashboard', 'members_view_own', 'members_view_all', 'members_edit', 'logs_view', 'commands_use', 'members_kick_ban', 'timers_view', 'roles_manage', 'settings_manage', 'questionnaires_view', 'rules_edit'];
     permKeys.forEach(perm => {
         permissions[perm] = formData.has('perm_' + perm);
     });
