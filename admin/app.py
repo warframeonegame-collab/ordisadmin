@@ -1955,11 +1955,17 @@ def api_announcements_post():
     if title:
         message += f'**{title}**\n\n'
     message += content
-    
+
     # Добавляем подпись
     username = session.get('username', 'Unknown')
     message += f'\n\n— {username}'
-    
+
+    # Discord не примет сообщение длиннее 2000 символов.
+    if len(message) > 2000:
+        return jsonify({
+            'error': f'Слишком длинное объявление: {len(message)}/2000 символов. Сократите текст.'
+        }), 400
+
     try:
         headers = {
             'Authorization': f'Bot {config.DISCORD_BOT_TOKEN}',

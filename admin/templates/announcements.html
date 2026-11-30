@@ -66,26 +66,66 @@
 <!-- Модальное окно: создать объявление -->
 {% if role in ['admin', 'cofounder', 'founder'] %}
 <div class="modal fade" id="newAnnouncementModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content" style="background: #1a1a1a; border: 1px solid #3a3a3a;">
             <div class="modal-header" style="border-color: #3a3a3a;">
                 <h5 class="modal-title"><i class="fas fa-bullhorn"></i> Создать объявление</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Заголовок</label>
-                    <input type="text" class="form-control" id="ann-title" placeholder="Заголовок объявления" maxlength="100">
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <div class="mb-3">
+                            <label class="form-label" for="ann-title">Заголовок</label>
+                            <input type="text" class="form-control" id="ann-title" placeholder="Заголовок объявления" maxlength="100">
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label mb-0" for="ann-content">Текст объявления</label>
+                                <span class="text-muted" style="font-size: 0.75rem;">Discord-разметка поддерживается</span>
+                            </div>
+                            <div class="ann-toolbar" id="ann-toolbar">
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="bold" title="Жирный (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="italic" title="Курсив (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="strike" title="Зачёркнутый (Ctrl+S)"><i class="fas fa-strikethrough"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="spoiler" title="Спойлер"><i class="fas fa-eye-slash"></i></button>
+                                <span class="ann-tool-sep"></span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="code" title="Код в строке"><i class="fas fa-code"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="codeblock" title="Блок кода"><i class="fas fa-file-code"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="quote" title="Цитата"><i class="fas fa-quote-left"></i></button>
+                                <span class="ann-tool-sep"></span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="bullet" title="Маркированный список"><i class="fas fa-list"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="ordered" title="Нумерованный список"><i class="fas fa-list-ol"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ann-tool" data-action="link" title="Ссылка"><i class="fas fa-link"></i></button>
+                            </div>
+                            <textarea class="form-control" id="ann-content" rows="12" placeholder="Напишите объявление... Выделите текст и нажмите кнопку на панели, чтобы применить разметку."></textarea>
+                            <div class="d-flex justify-content-between mt-1">
+                                <small class="text-muted">Выделенный текст оборачивается разметкой; Ctrl+B / Ctrl+I / Ctrl+S — горячие клавиши.</small>
+                                <small id="ann-counter" class="fw-semibold">0 / 2000</small>
+                            </div>
+                            <div id="ann-limit-hint"></div>
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="ann-pin" checked>
+                            <label class="form-check-label" for="ann-pin">Закрепить объявление (пин)</label>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-5">
+                        <div class="ann-preview-box">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="text-muted small text-uppercase fw-semibold">Предпросмотр</span>
+                                <span class="badge bg-secondary">как в Discord</span>
+                            </div>
+                            <div id="ann-preview" class="ann-content ann-preview">
+                                <span class="text-muted">Здесь появится предпросмотр объявления.</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Текст объявления</label>
-                    <textarea class="form-control" id="ann-content" rows="8" placeholder="Текст объявления... Можно использовать **жирный**, *курсив*, ~~зачёркнутый~~ текст на Discord-стиле"></textarea>
-                </div>
-                <div class="mb-3 form-check">
-                    <input type="checkbox" class="form-check-input" id="ann-pin" checked>
-                    <label class="form-check-label">Закрепить объявление (пин)</label>
-                </div>
-                <div id="ann-status"></div>
+                <div id="ann-status" class="mt-3"></div>
             </div>
             <div class="modal-footer" style="border-color: #3a3a3a;">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
@@ -148,10 +188,11 @@
 .ann-content {
     color: #d0d0d0;
     line-height: 1.7;
-    white-space: pre-wrap;
+    word-break: break-word;
 }
 .ann-content strong { color: #fff; }
 .ann-content em { color: #f48fb1; }
+.ann-content a { color: #00cfff; }
 .ann-footer {
     display: flex;
     justify-content: space-between;
@@ -167,9 +208,286 @@
     border-radius: 12px;
     font-size: 0.75rem;
 }
+.ann-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+.ann-toolbar .btn {
+    padding: 0.25rem 0.55rem;
+    font-size: 0.85rem;
+    line-height: 1.2;
+}
+.ann-tool-sep {
+    width: 1px;
+    height: 20px;
+    background: #3a3a3a;
+    margin: 0 3px;
+}
+.ann-preview-box {
+    background: #141414;
+    border: 1px solid #3a3a3a;
+    border-radius: 10px;
+    padding: 14px;
+    min-height: 260px;
+    max-height: 62vh;
+    overflow: auto;
+}
+.ann-preview { min-height: 180px; }
+.ann-preview .ann-code {
+    background: #0d0d0d;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 10px;
+    margin: 6px 0;
+    white-space: pre-wrap;
+    font-size: 0.85rem;
+}
+.ann-inline-code {
+    background: #2a2a2a;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 0.9em;
+}
+.ann-list { padding-left: 22px; margin: 4px 0; }
+.ann-quote {
+    border-left: 3px solid #e91e63;
+    padding-left: 10px;
+    margin: 6px 0;
+    color: #bbb;
+}
+.ann-spoiler {
+    background: #000;
+    color: #000;
+    border-radius: 3px;
+    padding: 0 4px;
+    cursor: pointer;
+    user-select: none;
+}
+.ann-spoiler.revealed {
+    background: rgba(233,30,99,0.2);
+    color: #e0e0e0;
+}
+.ann-space { height: 0.6em; }
+.ann-embed {
+    border-left: 3px solid #5865f2;
+    padding-left: 10px;
+    margin-top: 10px;
+}
+.ann-counter-warn { color: #ffc107 !important; }
+.ann-counter-danger { color: #ff6b6b !important; }
 </style>
 <script>
+const ANNOUNCEMENT_USERNAME = {{ session.get('username', 'Unknown')|tojson }};
+const DISCORD_MESSAGE_LIMIT = 2000;
+
 let announcements = [];
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/** Безопасный перевод Discord-разметки в HTML (текст сначала экранируется). */
+function formatDiscordMarkdown(text) {
+    const stash = [];
+    const keep = html => `\u0000${stash.push(html) - 1}\u0000`;
+
+    let escaped = escapeHtml(text || '');
+
+    // Блоки кода и ссылки прячем, чтобы остальная разметка их не тронула.
+    escaped = escaped.replace(/```([\s\S]*?)```/g, (_, code) =>
+        keep(`<pre class="ann-code"><code>${code}</code></pre>`));
+    escaped = escaped.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) =>
+        keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`));
+    escaped = escaped.replace(/`([^`\n]+)`/g, (_, code) =>
+        keep(`<code class="ann-inline-code">${code}</code>`));
+
+    escaped = escaped
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/~~([^~\n]+)~~/g, '<s>$1</s>')
+        .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+        .replace(/\|\|([^|\n]+)\|\|/g,
+            '<span class="ann-spoiler" onclick="this.classList.toggle(\'revealed\')">$1</span>');
+
+    const lines = escaped.split('\n');
+    let html = '';
+    let listType = null;
+
+    const closeList = () => {
+        if (listType) html += `</${listType}>`;
+        listType = null;
+    };
+    const openList = type => {
+        if (listType === type) return;
+        closeList();
+        listType = type;
+        html += `<${type} class="ann-list">`;
+    };
+
+    for (const line of lines) {
+        const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
+        const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+        if (bullet || numbered) {
+            openList(bullet ? 'ul' : 'ol');
+            html += `<li>${(bullet || numbered)[1]}</li>`;
+        } else if (/^&gt;\s?/.test(line)) {
+            closeList();
+            html += `<blockquote class="ann-quote">${line.replace(/^&gt;\s?/, '') || '&nbsp;'}</blockquote>`;
+        } else if (line.trim() === '') {
+            closeList();
+            html += '<div class="ann-space"></div>';
+        } else {
+            closeList();
+            html += `<div>${line}</div>`;
+        }
+    }
+    closeList();
+
+    return html.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)] || '');
+}
+
+function buildAnnouncementMessage(title, content) {
+    let message = '';
+    if (title) message += `**${title}**\n\n`;
+    message += content;
+    message += `\n\n— ${ANNOUNCEMENT_USERNAME}`;
+    return message;
+}
+
+function updateAnnouncementPreview() {
+    if (!document.getElementById('ann-content')) return;
+
+    const title = document.getElementById('ann-title').value.trim();
+    const content = document.getElementById('ann-content').value.trim();
+    const preview = document.getElementById('ann-preview');
+    const counter = document.getElementById('ann-counter');
+    const hint = document.getElementById('ann-limit-hint');
+    const button = document.getElementById('ann-post-btn');
+    const message = buildAnnouncementMessage(title, content);
+    const length = message.length;
+
+    const hasText = Boolean(title || content);
+    preview.innerHTML = hasText
+        ? formatDiscordMarkdown(message)
+        : '<span class="text-muted">Здесь появится предпросмотр объявления.</span>';
+
+    counter.textContent = `${length} / ${DISCORD_MESSAGE_LIMIT}`;
+    counter.className = 'fw-semibold';
+    hint.innerHTML = '';
+
+    if (length > DISCORD_MESSAGE_LIMIT) {
+        counter.classList.add('ann-counter-danger');
+        hint.innerHTML = `<small class="text-danger">Превышен лимит Discord на ${length - DISCORD_MESSAGE_LIMIT} симв. — сократите текст.</small>`;
+        button.disabled = true;
+    } else if (length > DISCORD_MESSAGE_LIMIT - 200) {
+        counter.classList.add('ann-counter-warn');
+        hint.innerHTML = '<small class="text-warning">Длинное сообщение — Discord может обрезать публикацию.</small>';
+        button.disabled = false;
+    } else {
+        button.disabled = false;
+    }
+}
+
+const ANN_ACTIONS = {
+    bold:      { before: '**', after: '**', placeholder: 'жирный текст' },
+    italic:    { before: '*',  after: '*',  placeholder: 'курсив' },
+    strike:    { before: '~~', after: '~~', placeholder: 'зачёркнутый текст' },
+    spoiler:   { before: '||', after: '||', placeholder: 'скрытый текст' },
+    code:      { before: '`',  after: '`',  placeholder: 'код' },
+    codeblock: { before: '```\n', after: '\n```', placeholder: 'блок кода' },
+    quote:     { prefix: '> ', placeholder: 'цитата' },
+    bullet:    { prefix: '- ', placeholder: 'пункт списка' },
+    ordered:   { prefix: '1. ', placeholder: 'пункт списка' },
+};
+
+function wrapSelection(before, after, placeholder) {
+    const area = document.getElementById('ann-content');
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const selected = area.value.slice(start, end) || placeholder;
+    area.setRangeText(before + selected + after, start, end, 'end');
+    if (area.value.slice(start, end) === '') {
+        area.setSelectionRange(start + before.length, start + before.length + selected.length);
+    }
+    area.focus();
+    updateAnnouncementPreview();
+}
+
+function prefixLines(prefix, placeholder) {
+    const area = document.getElementById('ann-content');
+    const value = area.value;
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    let lineEnd = value.indexOf('\n', end);
+    if (lineEnd === -1) lineEnd = value.length;
+
+    const block = value.slice(lineStart, lineEnd);
+    const changed = block
+        .split('\n')
+        .map(line => line.trim() ? prefix + line : line)
+        .join('\n') || prefix + placeholder;
+
+    area.setRangeText(changed, lineStart, lineEnd, 'end');
+    area.focus();
+    updateAnnouncementPreview();
+}
+
+function insertLink() {
+    const area = document.getElementById('ann-content');
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const label = area.value.slice(start, end) || 'текст ссылки';
+    const urlPrefix = 'https://';
+    const snippet = `[${label}](${urlPrefix})`;
+    area.setRangeText(snippet, start, end, 'end');
+    const urlStart = start + label.length + 3;
+    area.setSelectionRange(urlStart, urlStart + urlPrefix.length);
+    area.focus();
+    updateAnnouncementPreview();
+}
+
+function setupAnnouncementEditor() {
+    const toolbar = document.getElementById('ann-toolbar');
+    const area = document.getElementById('ann-content');
+    if (!toolbar || !area) return;
+
+    toolbar.addEventListener('mousedown', event => {
+        if (event.target.closest('button')) event.preventDefault();
+    });
+    toolbar.addEventListener('click', event => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        const action = button.dataset.action;
+        if (action === 'link') {
+            insertLink();
+            return;
+        }
+        const cfg = ANN_ACTIONS[action];
+        if (!cfg) return;
+        if (cfg.prefix) prefixLines(cfg.prefix, cfg.placeholder);
+        else wrapSelection(cfg.before, cfg.after, cfg.placeholder);
+    });
+
+    area.addEventListener('input', updateAnnouncementPreview);
+    document.getElementById('ann-title').addEventListener('input', updateAnnouncementPreview);
+    area.addEventListener('keydown', event => {
+        if (!(event.ctrlKey || event.metaKey)) return;
+        const key = event.key.toLowerCase();
+        if (key === 'b') { event.preventDefault(); wrapSelection('**', '**', 'жирный текст'); }
+        if (key === 'i') { event.preventDefault(); wrapSelection('*', '*', 'курсив'); }
+        if (key === 's') { event.preventDefault(); wrapSelection('~~', '~~', 'зачёркнутый текст'); }
+    });
+}
+setupAnnouncementEditor();
 
 async function loadAnnouncements() {
     const container = document.getElementById('announcements-container');
@@ -179,11 +497,11 @@ async function loadAnnouncements() {
             <p class="mt-2">Загрузка...</p>
         </div>
     `;
-    
+
     try {
         const resp = await fetch('/api/announcements');
         const data = await resp.json();
-        
+
         announcements = data.announcements || [];
         updateStats(announcements);
         renderAnnouncements(announcements);
@@ -192,7 +510,7 @@ async function loadAnnouncements() {
             <div class="text-center text-muted py-4">
                 <i class="fas fa-exclamation-circle fa-3x mb-3"></i>
                 <h5>Ошибка загрузки</h5>
-                <p>${e.message}</p>
+                <p>${escapeHtml(e.message)}</p>
             </div>
         `;
     }
@@ -200,21 +518,23 @@ async function loadAnnouncements() {
 
 function updateStats(anns) {
     document.getElementById('stats-total').textContent = anns.length;
-    
+
     const monthAgo = new Date();
     monthAgo.setMonth(monthAgo.getMonth() - 1);
     const monthCount = anns.filter(a => new Date(a.timestamp) > monthAgo).length;
     document.getElementById('stats-month').textContent = monthCount;
-    
+
     if (anns.length > 0) {
         const latest = new Date(anns[0].timestamp);
-        document.getElementById('stats-latest').textContent = latest.toLocaleDateString('ru-RU');
+        document.getElementById('stats-latest').textContent = isNaN(latest)
+            ? '—'
+            : latest.toLocaleDateString('ru-RU');
     }
 }
 
 function renderAnnouncements(anns) {
     const container = document.getElementById('announcements-container');
-    
+
     if (anns.length === 0) {
         container.innerHTML = `
             <div class="text-center text-muted py-5">
@@ -225,51 +545,53 @@ function renderAnnouncements(anns) {
         `;
         return;
     }
-    
-    // Sort: pinned first, then by date desc
+
+    // Сначала закреплённые, затем по дате.
     const sorted = [...anns].sort((a, b) => {
         if (a.pinned && !b.pinned) return -1;
         if (!a.pinned && b.pinned) return 1;
         return new Date(b.timestamp) - new Date(a.timestamp);
     });
-    
+
     let html = '';
     for (const ann of sorted) {
-        const date = new Date(ann.timestamp);
-        const dateStr = date.toLocaleDateString('ru-RU', {
-            day: 'numeric', month: 'long', year: 'numeric',
-            hour: '2-digit', minute: '2-digit'
-        });
-        const avatarUrl = ann.author_avatar 
-            ? `https://cdn.discordapp.com/avatars/${ann.author_id}/${ann.author_avatar}.png`
-            : `https://cdn.discordapp.com/embed/avatars/0.png`;
-        
-        // Format content: Discord-style markdown to HTML
-        let content = (ann.content || '')
-            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.+?)\*/g, '<em>$1</em>')
-            .replace(/~~(.+?)~~/g, '<s>$1</s>')
-            .replace(/```(.+?)```/gs, '<pre><code>$1</code></pre>')
-            .replace(/`(.+?)`/g, '<code>$1</code>')
-            .replace(/\n/g, '<br>');
-        
+        const ts = ann.timestamp ? new Date(ann.timestamp) : null;
+        const dateStr = ts && !isNaN(ts)
+            ? ts.toLocaleDateString('ru-RU', {
+                day: 'numeric', month: 'long', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+              })
+            : '—';
+        const avatarUrl = ann.author_avatar
+            ? `https://cdn.discordapp.com/avatars/${encodeURIComponent(ann.author_id)}/${encodeURIComponent(ann.author_avatar)}.png`
+            : 'https://cdn.discordapp.com/embed/avatars/0.png';
+
+        const content = formatDiscordMarkdown(ann.content || '');
+        const embedsHtml = (ann.embeds || []).map(embed => {
+            const embedTitle = escapeHtml(embed.title || '');
+            const embedText = formatDiscordMarkdown(embed.description || '');
+            if (!embedTitle && !embedText) return '';
+            return `<div class="ann-embed">${embedTitle ? `<strong>${embedTitle}</strong>` : ''}${embedText ? `<div class="ann-content mt-1">${embedText}</div>` : ''}</div>`;
+        }).join('');
+
         html += `
             <div class="ann-card ${ann.pinned ? 'pinned' : ''}">
                 <div class="ann-header">
                     <div class="ann-author">
                         <img src="${avatarUrl}" alt="" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
                         <div>
-                            <div class="ann-author-name">${ann.author_name || 'Unknown'}</div>
+                            <div class="ann-author-name">${escapeHtml(ann.author_name || 'Unknown')}</div>
                             <div class="ann-date">${dateStr}</div>
                         </div>
                     </div>
                     ${ann.pinned ? '<span class="ann-pin-badge"><i class="fas fa-thumbtack"></i> Закреплено</span>' : ''}
                 </div>
-                ${ann.title ? `<h5 style="color:#e91e63;margin-bottom:12px;">${ann.title}</h5>` : ''}
+                ${ann.title ? `<h5 style="color:#e91e63;margin-bottom:12px;">${escapeHtml(ann.title)}</h5>` : ''}
                 <div class="ann-content">${content}</div>
+                ${embedsHtml}
                 <div class="ann-footer">
                     <small class="text-muted">
-                        <i class="fas fa-hashtag"></i> ID: ${ann.message_id || ann.id || '—'}
+                        <i class="fas fa-hashtag"></i> ID: ${escapeHtml(ann.message_id || ann.id || '—')}
                     </small>
                     <small class="text-muted">
                         <i class="fas fa-comment"></i> В канале объявлений
@@ -278,7 +600,7 @@ function renderAnnouncements(anns) {
             </div>
         `;
     }
-    
+
     container.innerHTML = html;
 }
 
@@ -287,6 +609,7 @@ function openNewAnnouncement() {
     document.getElementById('ann-content').value = '';
     document.getElementById('ann-pin').checked = true;
     document.getElementById('ann-status').innerHTML = '';
+    updateAnnouncementPreview();
     new bootstrap.Modal(document.getElementById('newAnnouncementModal')).show();
 }
 
@@ -296,16 +619,22 @@ async function postAnnouncement() {
     const pin = document.getElementById('ann-pin').checked;
     const btn = document.getElementById('ann-post-btn');
     const status = document.getElementById('ann-status');
-    
+
     if (!content) {
         status.innerHTML = '<div class="alert alert-danger">Введите текст объявления</div>';
         return;
     }
-    
+
+    const length = buildAnnouncementMessage(title, content).length;
+    if (length > DISCORD_MESSAGE_LIMIT) {
+        status.innerHTML = `<div class="alert alert-danger">Превышен лимит Discord: ${length}/${DISCORD_MESSAGE_LIMIT} символов. Сократите текст.</div>`;
+        return;
+    }
+
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Публикация...';
     status.innerHTML = '';
-    
+
     try {
         const resp = await fetch('/api/announcements/post', {
             method: 'POST',
@@ -320,13 +649,13 @@ async function postAnnouncement() {
                 loadAnnouncements();
             }, 1500);
         } else {
-            status.innerHTML = `<div class="alert alert-danger">${data.error || 'Ошибка публикации'}</div>`;
+            status.innerHTML = `<div class="alert alert-danger">${escapeHtml(data.error || 'Ошибка публикации')}</div>`;
         }
     } catch (e) {
-        status.innerHTML = `<div class="alert alert-danger">Ошибка: ${e.message}</div>`;
+        status.innerHTML = `<div class="alert alert-danger">Ошибка: ${escapeHtml(e.message)}</div>`;
     }
-    
-    btn.disabled = false;
+
+    updateAnnouncementPreview();
     btn.innerHTML = '<i class="fas fa-paper-plane"></i> Опубликовать';
 }
 
