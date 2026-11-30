@@ -7,14 +7,8 @@ from utils.database import Database
 
 logger = logging.getLogger(__name__)
 
-# Порядковый список достижений (ключ → описание). Уровневые + специальные.
+# Порядковый список достижений (ключ → описание). Роли за уровни + специальные.
 ACHIEVEMENTS = [
-    ("15",       "🌟", "Испытание: Уровень 15",         "Достигните 15 уровня активности"),
-    ("25",       "🔥", "Испытание: Уровень 25",         "Достигните 25 уровня активности"),
-    ("50",       "💎", "Испытание: Уровень 50",         "Достигните 50 уровня активности"),
-    ("75",       "👑", "Испытание: Уровень 75",         "Достигните 75 уровня активности"),
-    ("100",      "🏆", "Испытание: Уровень 100",        "Достигните 100 уровня активности"),
-
     ("voice1",   "🎙️", "Первый эфир",                   "Проведите 1 час в голосовых каналах"),
     ("voice10",  "🎧", "Комм-офицер I",                 "Проведите 10 часов в голосовых каналах"),
     ("voice25",  "📻", "На связи",                      "Проведите 25 часов в голосовых каналах"),
@@ -22,9 +16,8 @@ ACHIEVEMENTS = [
     ("voice100", "🛰️", "Голос клана",                   "Проведите 100 часов в голосовых каналах"),
 
     ("first_questionnaire", "📋", "Новобранец клана",   "Заполните анкету рекрута после верификации"),
-    ("storyteller",         "📖", "Своя история",       "Заполните описание в профиле"),
     ("subdivision",         "🧭", "В строю",            "Вступите в подразделение клана"),
-    ("officer",             "🎖️", "Старший состав",     "Занимайте позицию Outside Tier или 1 Tier"),
+    ("officer",             "🎖️", "Старший состав",     "Занимайте позицию 1 Tier"),
 
     ("veteran_90",  "🗓️", "Ветеран",                   "Пробудьте в клане 90 дней"),
     ("veteran_365", "🏛️", "Древний",                   "Пробудьте в клане 365 дней"),
@@ -92,10 +85,6 @@ def _has_recent_warn(user, days=30):
 
 def _condition_met(key, user, member=None):
     """Проверка одного условия только по уже хранимым данным."""
-    level = _to_int(user.get('level'), 1)
-    if key.isdigit():
-        return level >= int(key)
-
     achievements = user.get('achievements') or {}
     minutes = _to_int(achievements.get('voice_minutes'))
     voice_thresholds = {
@@ -107,13 +96,11 @@ def _condition_met(key, user, member=None):
 
     if key == 'first_questionnaire':
         return bool(user.get('questionnaire'))
-    if key == 'storyteller':
-        return bool(str(user.get('description') or '').strip())
     if key == 'subdivision':
         return bool(str(user.get('subdivision') or '').strip())
     if key == 'officer':
         position = str(user.get('position') or '').lower()
-        return 'outside' in position or '1 tier' in position
+        return '1 tier' in position
 
     if key.startswith('veteran_'):
         try:
