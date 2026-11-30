@@ -1,6 +1,6 @@
 import discord
 import discord.app_commands as app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 import logging
 import traceback
 import config
@@ -574,6 +574,83 @@ class LevelingSystem(commands.Cog):
         self.excluded_commands = ['profile', 'help', 'setprofile', 'setsubdivision', 'setlvl', 'updatetable']
         # Кулдаун XP (анти-спам): {user_id: monotonic_ts}
         self._last_xp = {}
+        if not self.role_backfill_loop.is_running():
+            self.role_backfill_loop.start()
+
+    def cog_unload(self):
+        self.role_backfill_loop.cancel()
+
+    @tasks.loop(count=1)
+    async def role_backfill_loop(self):
+        """Однократная ретро-раздача после запуска бота."""
+        await self.backfill_level_roles()
+
+    async def backfill_level_roles(self):
+        """Создать недостающие авто-роли и раздать их по текущему уровню."""
+        guild = self.bot.get_guild(config.GUILD_ID) if config.GUILD_ID else None
+        if not guild:
+            return
+
+        roles_by_threshold = {}
+        for threshold, role_name in sorted(config.LEVEL_ROLE_REWARDS.items()):
+            role = discord.utils.get(guild.roles, name=role_name)
+            if role is None:
+                try:
+                    role = await guild.create_role(
+                        name=role_name,
+                        reason=f"Авто-роль за {threshold} уровень"
+                    )
+                    logging.info(f"[Levels] Создана роль '{role_name}'")
+                except discord.Forbidden:
+                    logging.warning(f"[Levels] Нет прав создать роль '{role_name}'")
+                    continue
+                except Exception as e:
+                    logging.error(f"[Levels] Ошибка создания роли '{role_name}': {e}")
+                    continue
+            roles_by_threshold[threshold] = role
+
+        if not roles_by_threshold:
+            return
+
+        achievements_cog = self.bot.get_cog("Achievements")
+        for member in guild.members:
+            if member.bot:
+                continue
+            user = self.db.get_user(member.id)
+            if not user:
+                continue
+            level = int(user.get('level') or 1)
+            to_add = [
+                role for threshold, role in roles_by_threshold.items()
+                if level >= threshold and role not in member.roles
+            ]
+            if not to_add:
+                continue
+            try:
+                await member.add_roles(
+                    *to_add, reason="Ретро-выдача авто-ролей за уровни"
+                )
+                names = ', '.join(role.name for role in to_add)
+                logging.info(f"[Levels] {member} получил ретро-роли: {names}")
+            except discord.Forbidden:
+                logging.warning(f"[Levels] Нет прав выдать роли {member}: {member.roles}")
+            except Exception as e:
+                logging.error(f"[Levels] Ошибка ретро-выдачи ролей {member}: {e}")
+                continue
+
+            if achievements_cog:
+                try:
+                    await achievements_cog.sync_achievements(
+                        member.id, member=member, notify=False
+                    )
+                except Exception as e:
+                    logging.error(
+                        f"[Levels] Не удалось синхронизировать достижения {member.id}: {e}"
+                    )
+
+    @role_backfill_loop.before_loop
+    async def before_role_backfill(self):
+        await self.bot.wait_until_ready()
 
     def calculate_random_xp(self, message):
         base_min = config.XP_PER_MESSAGE - 2
