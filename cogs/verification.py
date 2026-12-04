@@ -9,14 +9,15 @@ import logging
 from datetime import datetime
 from config import (VERIFICATION_CHANNEL_ID, WELCOME_CHANNEL_ID, GUEST_ROLE_ID,
                     MEMBER_ROLE_ID, NICKNAME_MAX_LENGTH, RECRUITMENT_CHANNEL_ID,
-                    GUILD_ID)
+                    RULES_CHANNEL_ID, GUILD_ID)
 import config
 from utils.database import Database
 
 logger = logging.getLogger(__name__)
 
-# Маркер в футере панели — по нему находим закреплённое сообщение при перезапуске
+# Маркеры в футере панелей — по ним находим закреплённые сообщения при перезапуске
 PANEL_FOOTER_MARKER = "Arasaka Plaza • Система верификации"
+RULES_PANEL_FOOTER_MARKER = "Arasaka Plaza • Ознакомление с правилами"
 
 NICKNAME_ALLOWED = r'^[a-zA-Z0-9_\-\.\[\] ]+$'
 
@@ -32,6 +33,21 @@ class VerificationPanelView(discord.ui.View):
                        style=discord.ButtonStyle.success, custom_id="ordis:verification")
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.cog._handle_verify_button(interaction)
+
+
+class RulesConsentView(discord.ui.View):
+    """Постоянная кнопка согласия с правилами (после верификации)."""
+
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Я ознакомился с правилами", emoji="✅",
+                       style=discord.ButtonStyle.success, custom_id="ordis:rules_accept")
+    async def accept_rules(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message(
+            "✅ Спасибо! Вы подтвердили, что ознакомились с правилами клана.",
+            ephemeral=True
+        )
 
 
 # Вопросы рекрутинга (задаются по очереди через ЛС)
@@ -76,6 +92,20 @@ def _build_panel_embed() -> discord.Embed:
     return embed
 
 
+def _build_rules_consent_embed() -> discord.Embed:
+    embed = discord.Embed(
+        title="📜 Ознакомление с правилами",
+        description=(
+            "Пожалуйста, внимательно прочитайте правила клана выше.\n\n"
+            "Когда закончите, нажмите кнопку ниже, чтобы подтвердить, "
+            "что вы ознакомились с правилами и согласны их соблюдать."
+        ),
+        color=discord.Color.green()
+    )
+    embed.set_footer(text=RULES_PANEL_FOOTER_MARKER)
+    return embed
+
+
 class Verification(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -86,15 +116,18 @@ class Verification(commands.Cog):
         self._questionnaire_answers = {}
         # Пользователи, которые ждут запроса ника в ЛС
         self._nick_state = set()
-        # Регистрируем постоянную панель (кнопки работают после рестартов)
+        # Регистрируем постоянные панели (кнопки работают после рестартов)
         self._panel_view = VerificationPanelView(self)
+        self._rules_view = RulesConsentView()
         bot.add_view(self._panel_view)
+        bot.add_view(self._rules_view)
 
     # ==================== ПАНЕЛЬ ВЕРИФИКАЦИИ ====================
 
     @commands.Cog.listener()
     async def on_ready(self):
         await self._ensure_panel()
+        await self._ensure_rules_panel()
 
     async def _ensure_panel(self):
         """Ищет закреплённую панель верификации; редактирует или создаёт её."""
@@ -139,6 +172,41 @@ class Verification(commands.Cog):
             logger.warning("[Verification] Нет прав для обновления панели верификации")
         except Exception as e:
             logger.error(f"[Verification] Ошибка панели верификации: {e}")
+
+    async def _ensure_rules_panel(self):
+        """Создаёт/обновляет закреплённое сообщение с кнопкой согласия в канале правил."""
+        channel = self.bot.get_channel(RULES_CHANNEL_ID)
+        if not channel:
+            logger.warning("[Verification] Канал правил для согласия не найден!")
+            return
+
+        embed = _build_rules_consent_embed()
+        target = None
+        try:
+            for msg in await channel.pins():
+                if msg.embeds and msg.embeds[0].footer.text == RULES_PANEL_FOOTER_MARKER:
+                    target = msg
+                    break
+        except discord.HTTPException as e:
+            logger.debug(f"[Verification] Не удалось получить закреплённые правила: {e}")
+
+        try:
+            if target:
+                if not (target.embeds and target.embeds[0].description == embed.description
+                        and target.embeds[0].title == embed.title):
+                    await target.edit(embed=embed, view=self._rules_view)
+                    logger.info("[Verification] Панель согласия с правилами обновлена")
+                else:
+                    logger.info("[Verification] Панель согласия с правилами уже актуальна")
+            else:
+                msg = await channel.send(embed=embed, view=self._rules_view)
+                try:
+                    await msg.pin()
+                except discord.HTTPException:
+                    pass
+                logger.info("[Verification] Панель согласия с правилами создана и закреплена")
+        except Exception as e:
+            logger.error(f"[Verification] Ошибка панели согласия с правилами: {e}")
 
     async def _handle_verify_button(self, interaction: discord.Interaction):
         """Кнопка «Верифицироваться» — ephemeral-ответ + запрос ника в ЛС."""
@@ -479,11 +547,16 @@ class Verification(commands.Cog):
         # Отправляем подтверждение в ЛС
         try:
             dm_channel = await member.create_dm()
+            rules_channel = self.bot.get_channel(RULES_CHANNEL_ID)
+            rules_mention = rules_channel.mention if rules_channel else f"<#{RULES_CHANNEL_ID}>"
             embed = discord.Embed(
                 title="✅ Анкета заполнена!",
                 description=(
                     "Спасибо за заполнение анкеты! 🎉\n"
-                    "Твоя заявка будет рассмотрена администрацией.\n"
+                    "Твоя заявка будет рассмотрена администрацией.\n\n"
+                    f"**Следующий шаг:** перейди в канал {rules_mention}, "
+                    "внимательно прочитай правила и нажми кнопку ✅ "
+                    "«Я ознакомился с правилами» под сообщением.\n\n"
                     "Добро пожаловать в **Arasaka Plaza**!"
                 ),
                 color=discord.Color.green()
