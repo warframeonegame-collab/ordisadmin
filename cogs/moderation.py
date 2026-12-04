@@ -542,6 +542,20 @@ class Moderation(commands.Cog):
             except Exception:
                 pass
 
+        # Slash-взаимодействие нужно подтвердить в течение 3 секунд.
+        if ctx.interaction and not ctx.interaction.response.is_done():
+            try:
+                await ctx.defer()
+            except discord.NotFound:
+                return
+
+        async def safe_send(text: str, delete_after: int = 10):
+            """Отправляет ответ, игнорируя истёкшее slash-взаимодействие."""
+            try:
+                await ctx.send(text, delete_after=delete_after)
+            except discord.NotFound:
+                pass
+
         # Разбираем target: упоминание <@id>/<@!id> или чистый ID
         target_user = None
         if target:
@@ -564,14 +578,11 @@ class Moderation(commands.Cog):
         if period:
             delta = self._parse_period(period)
             if delta is None:
-                await ctx.send("❌ Неверный период. Форматы: `Xm` (минуты), `Xh` (часы), `Xd` (дни).", delete_after=10)
+                await safe_send("❌ Неверный период. Форматы: `Xm` (минуты), `Xh` (часы), `Xd` (дни).")
                 return
 
         if not target_user and delta is None:
-            await ctx.send(
-                "❌ Укажите @user или период для использования команды",
-                delete_after=10
-            )
+            await safe_send("❌ Укажите @user или период для использования команды")
             return
 
         # Вычисляем время отсечки (в slash-режиме ctx.message нет — берём текущее время)
@@ -603,10 +614,10 @@ class Moderation(commands.Cog):
             )
             count = len(deleted)
         except discord.Forbidden:
-            await ctx.send("❌ У меня нет прав для удаления сообщений в этом канале.", delete_after=10)
+            await safe_send("❌ У меня нет прав для удаления сообщений в этом канале.")
             return
         except discord.HTTPException as e:
-            await ctx.send(f"❌ Ошибка при удалении сообщений: {e}", delete_after=10)
+            await safe_send(f"❌ Ошибка при удалении сообщений: {e}")
             return
 
         # Формируем ответ
@@ -618,7 +629,7 @@ class Moderation(commands.Cog):
         if period:
             msg += f" за период {period}"
 
-        await ctx.send(msg, delete_after=5)
+        await safe_send(msg, delete_after=5)
 
 
 async def setup(bot):
