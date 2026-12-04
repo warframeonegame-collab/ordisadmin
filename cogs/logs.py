@@ -14,6 +14,11 @@ class Logs(commands.Cog):
         from utils.logs_manager import LogsManager
         self.local_logs = LogsManager()
 
+    @staticmethod
+    def _is_dm_message(message) -> bool:
+        """Возвращает True для ЛС и групповых DM, где нет message.guild."""
+        return message.guild is None or isinstance(message.channel, discord.DMChannel)
+
     def _is_duplicate(self, event_key: str) -> bool:
         """Проверяет, не было ли это событие уже обработано (для предотвращения дублирования)."""
         now = datetime.now().timestamp()
@@ -82,6 +87,8 @@ class Logs(commands.Cog):
     # Логирование выполненных команд
     @commands.Cog.listener()
     async def on_command_completion(self, ctx):
+        if ctx.guild is None:
+            return
         # Создаем уникальный ключ: команда + ID сообщения + ID автора
         event_key = f"cmd_complete:{ctx.message.id}:{ctx.author.id}"
         if self._is_duplicate(event_key):
@@ -107,6 +114,8 @@ class Logs(commands.Cog):
     # Логирование ошибок команд
     @commands.Cog.listener()
     async def on_command_error(self, ctx, error):
+        if ctx.guild is None:
+            return
         event_key = f"cmd_error:{ctx.message.id}:{type(error).__name__}"
         if self._is_duplicate(event_key):
             return
@@ -129,8 +138,8 @@ class Logs(commands.Cog):
     # Логирование удаления сообщений
     @commands.Cog.listener()
     async def on_message_delete(self, message):
-        if message.author.bot:
-            return  # Не логируем ботов
+        if message.author.bot or self._is_dm_message(message):
+            return  # Не логируем ботов и личные сообщения
         
         # Собираем URL вложений (изображения)
         attachments = []
@@ -173,8 +182,8 @@ class Logs(commands.Cog):
     # Логирование редактирования сообщений
     @commands.Cog.listener()
     async def on_message_edit(self, before, after):
-        if before.author.bot or before.content == after.content:
-            return  # Не логируем ботов и пустые правки
+        if before.author.bot or before.content == after.content or self._is_dm_message(before):
+            return  # Не логируем ботов, ЛС и пустые правки
         
         # Собираем URL вложений (изображения)
         attachments = []
