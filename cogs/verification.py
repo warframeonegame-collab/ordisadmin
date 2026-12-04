@@ -6,7 +6,7 @@ from discord.ext import commands
 import re
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from config import (VERIFICATION_CHANNEL_ID, WELCOME_CHANNEL_ID, GUEST_ROLE_ID,
                     MEMBER_ROLE_ID, NICKNAME_MAX_LENGTH, RECRUITMENT_CHANNEL_ID,
                     RULES_CHANNEL_ID, GUILD_ID)
@@ -36,18 +36,16 @@ class VerificationPanelView(discord.ui.View):
 
 
 class RulesConsentView(discord.ui.View):
-    """Постоянная кнопка согласия с правилами (после верификации)."""
+    """Постоянная кнопка согласия с правилами (обязательный шаг верификации)."""
 
-    def __init__(self):
+    def __init__(self, cog: "Verification"):
         super().__init__(timeout=None)
+        self.cog = cog
 
     @discord.ui.button(label="Я ознакомился с правилами", emoji="✅",
                        style=discord.ButtonStyle.success, custom_id="ordis:rules_accept")
     async def accept_rules(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message(
-            "✅ Спасибо! Вы подтвердили, что ознакомились с правилами клана.",
-            ephemeral=True
-        )
+        await self.cog._handle_rules_accept(interaction)
 
 
 # Вопросы рекрутинга (задаются по очереди через ЛС)
@@ -82,6 +80,11 @@ def _build_panel_embed() -> discord.Embed:
             "Добро пожаловать в **Arasaka Plaza**!\n\n"
             "Нажмите кнопку ниже — бот напишет вам в **ЛС** и попросит указать "
             "ваш игровой ник.\n\n"
+            "**Порядок верификации:**\n"
+            "1. Указать игровой ник в ЛС.\n"
+            "2. Заполнить анкету рекрута.\n"
+            "3. Прочитать правила и нажать ✅ «Я ознакомился с правилами».\n\n"
+            "Роль **«Участник клана»** выдаётся только после согласия с правилами.\n\n"
             "**Требования к нику:**\n"
             f"• Максимум **{NICKNAME_MAX_LENGTH}** символов\n"
             "• Только латинские буквы, цифры, `_`, `-`, `.`, `[`, `]` и пробел\n"
@@ -96,9 +99,12 @@ def _build_rules_consent_embed() -> discord.Embed:
     embed = discord.Embed(
         title="📜 Ознакомление с правилами",
         description=(
-            "Пожалуйста, внимательно прочитайте правила клана выше.\n\n"
-            "Когда закончите, нажмите кнопку ниже, чтобы подтвердить, "
-            "что вы ознакомились с правилами и согласны их соблюдать."
+            "Это **обязательный шаг** после заполнения анкеты.\n\n"
+            "Пожалуйста, внимательно прочитайте правила клана выше. "
+            "Когда закончите, нажмите кнопку ниже — после этого бот выдаст "
+            "роль **«Участник клана»**.\n\n"
+            "_Если вы ещё не указали игровой ник или не заполнили анкету, "
+            "сначала завершите верификацию в канале верификации._"
         ),
         color=discord.Color.green()
     )
@@ -116,9 +122,11 @@ class Verification(commands.Cog):
         self._questionnaire_answers = {}
         # Пользователи, которые ждут запроса ника в ЛС
         self._nick_state = set()
+        # Однократная ретро-пометка уже верифицированных участников
+        self._rules_backfill_done = False
         # Регистрируем постоянные панели (кнопки работают после рестартов)
         self._panel_view = VerificationPanelView(self)
-        self._rules_view = RulesConsentView()
+        self._rules_view = RulesConsentView(self)
         bot.add_view(self._panel_view)
         bot.add_view(self._rules_view)
 
@@ -128,6 +136,7 @@ class Verification(commands.Cog):
     async def on_ready(self):
         await self._ensure_panel()
         await self._ensure_rules_panel()
+        await self._backfill_rules_consent()
 
     async def _ensure_panel(self):
         """Ищет закреплённую панель верификации; редактирует или создаёт её."""
@@ -208,6 +217,191 @@ class Verification(commands.Cog):
         except Exception as e:
             logger.error(f"[Verification] Ошибка панели согласия с правилами: {e}")
 
+    async def _backfill_rules_consent(self):
+        """Помечает уже верифицированных участников как согласившихся с правилами."""
+        if self._rules_backfill_done:
+            return
+        self._rules_backfill_done = True
+
+        guild = self.bot.get_guild(GUILD_ID) if GUILD_ID else None
+        if not guild:
+            return
+        member_role = guild.get_role(MEMBER_ROLE_ID)
+        if not member_role:
+            return
+
+        updated = 0
+        for member in guild.members:
+            if member.bot or member_role not in member.roles:
+                continue
+            user = self.db.get_user(member.id)
+            if not user or user.get('rules_accepted_at'):
+                continue
+            try:
+                self.db.update_user(
+                    member.id,
+                    rules_accepted_at=datetime.now(timezone.utc)
+                )
+                updated += 1
+            except Exception as e:
+                logger.error(
+                    f"[Verification] Не удалось пометить согласие правил "
+                    f"для {member.id}: {e}"
+                )
+
+        if updated:
+            logger.info(
+                f"[Verification] Согласие с правилами отмечено "
+                f"для {updated} уже верифицированных участников"
+            )
+
+    async def _handle_rules_accept(self, interaction: discord.Interaction):
+        """Обязательное согласие с правилами: выдаёт Member после анкеты."""
+        member = interaction.user
+        if not isinstance(member, discord.Member):
+            await interaction.response.send_message(
+                "❌ Команда доступна только на сервере.", ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
+        guild = member.guild
+        member_role = guild.get_role(MEMBER_ROLE_ID)
+        guest_role = guild.get_role(GUEST_ROLE_ID)
+
+        if not member_role:
+            await interaction.followup.send(
+                "❌ Ошибка конфигурации бота: роль участника не найдена. "
+                "Обратитесь к администратору.",
+                ephemeral=True
+            )
+            return
+
+        # Уже верифицированные участники считаются согласившимися.
+        if member_role in member.roles:
+            user = self.db.get_user(member.id) or {}
+            if not user.get('rules_accepted_at'):
+                try:
+                    self.db.update_user(
+                        member.id,
+                        rules_accepted_at=datetime.now(timezone.utc)
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"[Verification] Не удалось сохранить согласие правил "
+                        f"для {member.id}: {e}"
+                    )
+            if guest_role and guest_role in member.roles:
+                try:
+                    await member.remove_roles(
+                        guest_role, reason="Согласие с правилами: снятие Guest"
+                    )
+                except Exception:
+                    pass
+            await interaction.followup.send(
+                "✅ Вы уже верифицированы. Согласие с правилами учтено.",
+                ephemeral=True
+            )
+            return
+
+        user = self.db.get_user(member.id)
+        if not user or not user.get('questionnaire'):
+            await interaction.followup.send(
+                "❌ Сначала завершите верификацию: укажите игровой ник и "
+                "заполните анкету рекрута. После анкеты вернитесь сюда и "
+                "нажмите кнопку ещё раз.",
+                ephemeral=True
+            )
+            return
+
+        if guest_role and guest_role not in member.roles:
+            await interaction.followup.send(
+                "❌ Согласие с правилами доступно только гостям сервера.",
+                ephemeral=True
+            )
+            return
+
+        if member.guild_permissions.administrator:
+            await interaction.followup.send(
+                "❌ Этот шаг предназначен для новых участников. "
+                "У вас есть права администратора.",
+                ephemeral=True
+            )
+            return
+
+        if guild.me.top_role.position <= member.top_role.position:
+            await interaction.followup.send(
+                "❌ У бота недостаточно прав для выдачи роли. "
+                "Обратитесь к администратору сервера.",
+                ephemeral=True
+            )
+            return
+
+        try:
+            await member.add_roles(
+                member_role, reason="Согласие с правилами: выдача Member"
+            )
+            if guest_role and guest_role in member.roles:
+                await member.remove_roles(
+                    guest_role, reason="Согласие с правилами: снятие Guest"
+                )
+        except discord.Forbidden:
+            await interaction.followup.send(
+                "❌ Не удалось выдать роль из-за ограничений прав. "
+                "Обратитесь к администратору сервера.",
+                ephemeral=True
+            )
+            return
+        except Exception as e:
+            logger.error(
+                f"[Verification] Ошибка выдачи Member после согласия "
+                f"с правилами {member.id}: {e}"
+            )
+            await interaction.followup.send(
+                "❌ Произошла ошибка при выдаче роли. Попробуйте позже.",
+                ephemeral=True
+            )
+            return
+
+        try:
+            self.db.update_user(
+                member.id,
+                rules_accepted_at=datetime.now(timezone.utc)
+            )
+        except Exception as e:
+            logger.error(
+                f"[Verification] Не удалось сохранить согласие с правилами "
+                f"для {member.id}: {e}"
+            )
+
+        await interaction.followup.send(
+            "✅ Спасибо! Вы подтвердили, что ознакомились с правилами клана. "
+            "Вам выдана роль **«Участник клана»**.",
+            ephemeral=True
+        )
+
+        channel = self.bot.get_channel(VERIFICATION_CHANNEL_ID)
+        if channel:
+            try:
+                await channel.send(
+                    f"✅ {member.mention} принял правила и получил роль участника!",
+                    delete_after=30
+                )
+            except Exception:
+                pass
+
+        achievements_cog = self.bot.get_cog("Achievements")
+        if achievements_cog:
+            try:
+                await achievements_cog.sync_achievements(
+                    member.id, member=member, notify=True
+                )
+            except Exception as e:
+                logger.error(
+                    f"[Verification] Не удалось синхронизировать достижения "
+                    f"после согласия с правилами {member.id}: {e}"
+                )
+
     async def _handle_verify_button(self, interaction: discord.Interaction):
         """Кнопка «Верифицироваться» — ephemeral-ответ + запрос ника в ЛС."""
         member = interaction.user
@@ -242,6 +436,20 @@ class Verification(commands.Cog):
         if not guest_role or not member_role:
             await interaction.response.send_message(
                 "❌ Ошибка конфигурации бота. Обратитесь к администратору.", ephemeral=True)
+            return
+
+        # Ник и анкета уже есть — остался только обязательный шаг с правилами.
+        user = self.db.get_user(member.id)
+        if user and user.get('questionnaire'):
+            rules_channel = self.bot.get_channel(RULES_CHANNEL_ID)
+            rules_mention = rules_channel.mention if rules_channel else f"<#{RULES_CHANNEL_ID}>"
+            await interaction.response.send_message(
+                f"✅ Ваш ник и анкета уже сохранены.\n\n"
+                f"Осталось прочитать правила в канале {rules_mention} и нажать "
+                f"кнопку ✅ «Я ознакомился с правилами» — после этого вы получите "
+                f"роль **«Участник клана»**.",
+                ephemeral=True
+            )
             return
 
         # Ephemeral-подтверждение, дальше всё в ЛС
@@ -314,10 +522,7 @@ class Verification(commands.Cog):
             return
 
         try:
-            await member.edit(nick=nick, reason="Верификация: установка ника")
-            if guest_role in member.roles:
-                await member.remove_roles(guest_role, reason="Верификация: снятие Guest")
-            await member.add_roles(member_role, reason="Верификация: выдача Member")
+            await member.edit(nick=nick, reason="Верификация: установка игрового ника")
         except discord.Forbidden:
             await dm_reply("К сожалению, верификация не прошла из-за ограничений прав. "
                            "Обратитесь к администратору сервера.")
@@ -329,13 +534,27 @@ class Verification(commands.Cog):
 
         self._nick_state.discard(user_id)
 
-        await dm_reply(f"✅ Готово! Ник **{nick}** установлен — вы приняты в клан!", discord.Color.green())
+        rules_channel = self.bot.get_channel(RULES_CHANNEL_ID)
+        rules_mention = rules_channel.mention if rules_channel else f"<#{RULES_CHANNEL_ID}>"
+        await dm_reply(
+            f"✅ Ник **{nick}** установлен!\n\n"
+            f"Осталось два обязательных шага:\n"
+            f"1. Заполнить анкету рекрута — вопросы уже отправляю в ЛС.\n"
+            f"2. Прочитать правила в канале {rules_mention} и нажать "
+            f"кнопку ✅ «Я ознакомился с правилами».\n\n"
+            f"Роль **«Участник клана»** будет выдана только после согласия с правилами.",
+            discord.Color.green()
+        )
 
         # Подтверждение в канале верификации
         channel = guild.get_channel(VERIFICATION_CHANNEL_ID)
         if channel:
             try:
-                await channel.send(f"✅ {member.mention} верифицирован!", delete_after=30)
+                await channel.send(
+                    f"✅ {member.mention} указал игровой ник. "
+                    f"Осталось: анкета и согласие с правилами.",
+                    delete_after=30
+                )
             except Exception:
                 pass
 
@@ -553,10 +772,11 @@ class Verification(commands.Cog):
                 title="✅ Анкета заполнена!",
                 description=(
                     "Спасибо за заполнение анкеты! 🎉\n"
-                    "Твоя заявка будет рассмотрена администрацией.\n\n"
-                    f"**Следующий шаг:** перейди в канал {rules_mention}, "
+                    "Твоя заявка отправлена администрации.\n\n"
+                    f"**Последний обязательный шаг:** перейди в канал {rules_mention}, "
                     "внимательно прочитай правила и нажми кнопку ✅ "
                     "«Я ознакомился с правилами» под сообщением.\n\n"
+                    "После этого бот выдаст тебе роль **«Участник клана»**. "
                     "Добро пожаловать в **Arasaka Plaza**!"
                 ),
                 color=discord.Color.green()

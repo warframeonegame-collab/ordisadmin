@@ -66,6 +66,7 @@ class Database:
                 saved_roles JSONB DEFAULT '[]'::JSONB,
                 banned BOOLEAN DEFAULT FALSE, ban_reason TEXT,
                 saved_position TEXT, saved_subdivision TEXT, questionnaire JSONB,
+                rules_accepted_at TIMESTAMPTZ,
                 updated_at TIMESTAMPTZ DEFAULT NOW()
             )
             """,
@@ -154,6 +155,8 @@ class Database:
             # Антилив v3: уровень эскалации и итоговый score алерта
             "ALTER TABLE antileak_alerts ADD COLUMN IF NOT EXISTS response_level TEXT",
             "ALTER TABLE antileak_alerts ADD COLUMN IF NOT EXISTS score INTEGER DEFAULT 0",
+            # Верификация: обязательное согласие с правилами
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS rules_accepted_at TIMESTAMPTZ",
         ]
         with self.conn.cursor() as cur:
             for cmd in v3:
@@ -239,7 +242,8 @@ class Database:
         user_id = str(user_id)
         allowed = {'nickname', 'position', 'subdivision', 'joined_at', 'xp', 'description',
                    'level', 'achievements', 'warns', 'saved_roles', 'banned', 'ban_reason',
-                   'saved_position', 'saved_subdivision', 'questionnaire', 'scheduled_unmutes'}
+                   'saved_position', 'saved_subdivision', 'questionnaire', 'scheduled_unmutes',
+                   'rules_accepted_at'}
         set_parts, values = [], []
         for key, val in kwargs.items():
             if key not in allowed:
