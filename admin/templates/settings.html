@@ -25,6 +25,11 @@
             <i class="fas fa-desktop"></i> Сессии
         </button>
     </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="maintenance-tab" data-bs-toggle="tab" data-bs-target="#maintenance" type="button" role="tab">
+            <i class="fas fa-broom"></i> Обслуживание
+        </button>
+    </li>
 </ul>
 
 <div class="tab-content" id="settingsTabContent">
@@ -216,6 +221,40 @@
                     <p class="text-muted mt-2">Загрузка...</p>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- ====== ВКЛАДКА: ОБСЛУЖИВАНИЕ ====== -->
+    <div class="tab-pane fade" id="maintenance" role="tabpanel">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h5 class="mb-0"><i class="fas fa-broom me-2"></i>Очистка базы данных</h5>
+                <small class="text-muted">Удаление профилей и кэша участников, которых больше нет на Discord-сервере</small>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" onclick="loadCleanupPreview()">
+                <i class="fas fa-sync-alt me-1"></i>Проверить
+            </button>
+        </div>
+
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            Удаляются записи из <code>users</code>, <code>presence_cache</code>, <code>site_roles</code> и <code>sessions</code>.
+            История логов, алертов и ошибок не затрагивается. Если Discord вернёт неполный список участников,
+            очистка блокируется защитой (порог 50%).
+        </div>
+
+        <div id="cleanupSummary" class="mb-3">
+            <div class="text-muted">
+                <i class="fas fa-info-circle me-1"></i>
+                Нажмите «Проверить», чтобы сверить базу с текущим составом сервера.
+            </div>
+        </div>
+
+        <div class="card mb-3" id="cleanupTableCard" style="display:none;">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-users-slash me-2"></i>Кандидаты на удаление</h6>
+            </div>
+            <div class="card-body" id="cleanupCandidates"></div>
         </div>
     </div>
 </div>
@@ -448,6 +487,142 @@ function terminateSession(userId) {
     .catch(err => showToast('Ошибка', 'danger'));
 }
 
+// ====== ОБСЛУЖИВАНИЕ: ОЧИСТКА БД ======
+let cleanupData = null;
+
+function loadCleanupPreview() {
+    const summary = document.getElementById('cleanupSummary');
+    document.getElementById('cleanupTableCard').style.display = 'none';
+    summary.innerHTML = '<div class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Сверяем базу со списком участников Discord...</div>';
+
+    fetch('/api/maintenance/cleanup/preview')
+        .then(async r => {
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+            return data;
+        })
+        .then(data => renderCleanupPreview(data))
+        .catch(err => {
+            summary.innerHTML = '<div class="alert alert-danger mb-0"><i class="fas fa-times-circle me-2"></i>' +
+                escapeHtml(err.message) + '</div>';
+        });
+}
+
+function renderCleanupPreview(data) {
+    cleanupData = data;
+    const counts = data.counts || {};
+    const thresholdBadge = data.threshold_ok
+        ? '<span class="badge bg-success">список полный</span>'
+        : '<span class="badge bg-danger">список неполный</span>';
+    const totalClass = data.total ? 'text-warning' : 'text-success';
+
+    document.getElementById('cleanupSummary').innerHTML = `
+        <div class="card"><div class="card-body py-3">
+            <div class="d-flex flex-wrap gap-4">
+                <div><div class="text-muted small">Участников Discord</div><div class="fs-5">${data.discord_members} ${thresholdBadge}</div></div>
+                <div><div class="text-muted small">Ожидается</div><div class="fs-5">${data.expected_members || '—'}</div></div>
+                <div><div class="text-muted small">Кандидатов</div><div class="fs-5">${(data.users || []).length + (data.presence_only || []).length}</div></div>
+                <div><div class="text-muted small">Профили (users)</div><div class="fs-5">${counts.users || 0}</div></div>
+                <div><div class="text-muted small">Кэш (presence_cache)</div><div class="fs-5">${counts.presence_cache || 0}</div></div>
+                <div><div class="text-muted small">Роли сайта</div><div class="fs-5">${counts.site_roles || 0}</div></div>
+                <div><div class="text-muted small">Сессии</div><div class="fs-5">${counts.sessions || 0}</div></div>
+                <div><div class="text-muted small">Записей к удалению</div><div class="fs-5 fw-bold ${totalClass}">${data.total || 0}</div></div>
+            </div>
+            <div class="small text-muted mt-2">Проверено: ${data.checked_at ? new Date(data.checked_at).toLocaleString('ru-RU') : '—'}</div>
+            ${!data.threshold_ok ? `
+                <div class="alert alert-danger mt-3 mb-0 py-2">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Discord вернул меньше половины ожидаемых участников. Обычная очистка заблокирована — можно повторить позже
+                    или удалить принудительно (опасно).
+                </div>` : ''}
+        </div></div>`;
+
+    renderCleanupCandidates(data);
+}
+
+function renderCleanupCandidates(data) {
+    const card = document.getElementById('cleanupTableCard');
+    const container = document.getElementById('cleanupCandidates');
+
+    const rows = [];
+    for (const user of (data.users || [])) {
+        rows.push({id: user.id, nickname: user.nickname, level: user.level, type: 'профиль'});
+    }
+    for (const item of (data.presence_only || [])) {
+        rows.push({id: item.id, nickname: item.nickname, level: null, type: 'только кэш'});
+    }
+
+    if (rows.length === 0) {
+        card.style.display = 'none';
+        return;
+    }
+
+    let html = '<div class="table-responsive"><table class="table table-dark table-sm align-middle mb-0">' +
+        '<thead><tr><th>Пользователь</th><th>ID</th><th>Тип</th><th>Уровень</th></tr></thead><tbody>';
+    for (const row of rows) {
+        html += `<tr>
+            <td>${escapeHtml(row.nickname)}</td>
+            <td><code>${row.id}</code></td>
+            <td><span class="badge bg-secondary">${row.type}</span></td>
+            <td>${row.level != null ? row.level : '—'}</td>
+        </tr>`;
+    }
+    html += '</tbody></table></div>';
+
+    if (data.total > 0) {
+        const force = !data.threshold_ok;
+        html += `<div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <button class="btn btn-danger" onclick="runCleanup(${force})">
+                <i class="fas fa-trash-alt me-1"></i>Удалить ${data.total} записей
+            </button>
+            ${force ? '<span class="text-danger small">Список неполный — удаление только принудительно</span>' : ''}
+        </div>`;
+    }
+
+    container.innerHTML = html;
+    card.style.display = '';
+}
+
+function runCleanup(force) {
+    if (!cleanupData) return;
+    const total = cleanupData.total || 0;
+    if (total === 0) return;
+    const message = force
+        ? `Список участников выглядит неполным. Всё равно удалить ${total} записей? ` +
+          'Это может затронуть участников, которые на сервере есть.'
+        : `Удалить ${total} записей пользователей, которых нет на Discord-сервере? ` +
+          'Действие необратимо.';
+    if (!confirm(message)) return;
+
+    const btn = document.querySelector('#cleanupCandidates .btn-danger');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Удаление...';
+    }
+
+    fetch('/api/maintenance/cleanup', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({force: !!force})
+    })
+    .then(async r => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+        return data;
+    })
+    .then(data => {
+        showToast('Удалено записей: ' + (data.total || 0), 'success');
+        loadCleanupPreview();
+    })
+    .catch(err => {
+        showToast('Ошибка: ' + err.message, 'danger');
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-trash-alt me-1"></i>Повторить';
+        }
+    });
+}
+
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text || '';
@@ -460,6 +635,7 @@ document.querySelectorAll('#settingsTabs button').forEach(tab => {
         const target = e.target.getAttribute('data-bs-target');
         if (target === '#antileak' && allAlerts.length === 0) loadAlerts();
         if (target === '#sessions') loadSessions();
+        if (target === '#maintenance') loadCleanupPreview();
     });
 });
 

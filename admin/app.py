@@ -288,6 +288,102 @@ def fetch_discord_members_with_avatars():
         logging.warning(f"Не удалось получить участников Discord: {e}")
     return result
 
+def fetch_all_discord_member_ids():
+    """Возвращает множество ID всех участников гильдии (с пагинацией).
+
+    Раньше хелперы выше брали только первые 1000 участников. Для очистки БД
+    это опасно: всё, что не попало в первую страницу, выглядело бы «лишним».
+    Возвращает None при ошибке запроса к Discord.
+    """
+    ids = set()
+    headers = {'Authorization': f'Bot {config.DISCORD_BOT_TOKEN}'}
+    after = '0'
+    try:
+        while True:
+            members_resp = requests.get(
+                f'https://discord.com/api/guilds/{config.GUILD_ID}/members',
+                headers=headers,
+                params={'limit': 1000, 'after': after},
+                timeout=20
+            )
+            if members_resp.status_code != 200:
+                logging.warning(
+                    f"Не удалось получить участников Discord: "
+                    f"{members_resp.status_code} {members_resp.text[:200]}"
+                )
+                return None
+            batch = members_resp.json()
+            if not batch:
+                break
+            for dm in batch:
+                user_id = dm.get('user', {}).get('id')
+                if user_id:
+                    ids.add(str(user_id))
+            after = str(batch[-1].get('user', {}).get('id') or '')
+            if not after or len(batch) < 1000:
+                break
+    except Exception as e:
+        logging.warning(f"Не удалось получить участников Discord: {e}")
+        return None
+    return ids
+
+def fetch_guild_member_count():
+    """Приблизительное число участников гильдии (для защиты от неполного списка)."""
+    try:
+        headers = {'Authorization': f'Bot {config.DISCORD_BOT_TOKEN}'}
+        resp = requests.get(
+            f'https://discord.com/api/guilds/{config.GUILD_ID}',
+            headers=headers,
+            params={'with_counts': 'true'},
+            timeout=10
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            return int(data.get('approximate_member_count')
+                       or data.get('member_count') or 0)
+    except Exception as e:
+        logging.warning(f"Не удалось получить количество участников Discord: {e}")
+    return 0
+
+def _cleanup_preview_users(member_ids):
+    """Собирает списки отсутствующих: профили users и записи только из presence_cache."""
+    db_users = load_database()
+    try:
+        presence = get_db().get_presence_cache() or {}
+    except Exception as e:
+        logging.warning(f"Очистка БД: не удалось загрузить presence_cache: {e}")
+        presence = {}
+
+    users_out = []
+    for uid, data in db_users.items():
+        if uid in member_ids:
+            continue
+        presence_data = presence.get(uid) or {}
+        nickname = (str(presence_data.get('nickname') or '').strip()
+                    or str(data.get('nickname') or '').strip())
+        users_out.append({
+            'id': uid,
+            'nickname': nickname or uid,
+            'level': _safe_int(data.get('level'), 1) or 1,
+            'xp': _safe_int(data.get('xp'), 0),
+        })
+
+    presence_out = []
+    for uid, presence_data in presence.items():
+        if uid in member_ids or uid in db_users:
+            continue
+        nickname = str(presence_data.get('nickname') or '').strip()
+        presence_out.append({
+            'id': uid,
+            'nickname': nickname or uid,
+            'status': presence_data.get('status') or 'offline',
+            'last_seen': presence_data.get('last_seen') or '',
+        })
+
+    users_out.sort(key=lambda item: (item['nickname'].casefold(), item['id']))
+    presence_out.sort(key=lambda item: (item['nickname'].casefold(), item['id']))
+    return users_out, presence_out
+
 # ==================== USER SEARCH INDEX ====================
 
 # Единый индекс пользователей для поиска по никнейму.
@@ -922,6 +1018,101 @@ def api_sessions_terminate():
         return jsonify({'error': 'user_id required'}), 400
     _remove_session(user_id)
     return jsonify({'success': True})
+
+# ==================== ОЧИСТКА БД ОТ УШЕДШИХ УЧАСТНИКОВ ====================
+
+CLEANUP_MIN_EXPECTED_RATIO = 0.5
+
+def _cleanup_threshold_ok(member_count, expected):
+    """Список участников не должен выглядеть подозрительно неполным."""
+    if member_count <= 0:
+        return False
+    if expected and member_count < max(10, int(expected * CLEANUP_MIN_EXPECTED_RATIO)):
+        return False
+    return True
+
+@app.route('/api/maintenance/cleanup/preview')
+@login_required
+@permission_required('settings_manage')
+def api_maintenance_cleanup_preview():
+    """Показывает, кого нет на Discord-сервере, без удаления данных."""
+    member_ids = fetch_all_discord_member_ids()
+    if member_ids is None:
+        return jsonify({'error': 'Не удалось получить список участников Discord'}), 503
+    if not member_ids:
+        return jsonify({'error': 'Discord вернул пустой список участников'}), 503
+
+    expected = fetch_guild_member_count()
+    threshold_ok = _cleanup_threshold_ok(len(member_ids), expected)
+
+    counts = get_db().purge_absent_members(member_ids, dry_run=True) or {}
+    users_out, presence_out = _cleanup_preview_users(member_ids)
+
+    return jsonify({
+        'success': True,
+        'discord_members': len(member_ids),
+        'expected_members': expected,
+        'threshold_ok': threshold_ok,
+        'counts': counts,
+        'total': sum(counts.values()),
+        'users': users_out,
+        'presence_only': presence_out,
+        'checked_at': datetime.now().isoformat(timespec='seconds'),
+    })
+
+@app.route('/api/maintenance/cleanup', methods=['POST'])
+@login_required
+@permission_required('settings_manage')
+def api_maintenance_cleanup():
+    """Удаляет профили и кэш пользователей, которых нет на Discord-сервере."""
+    data = request.json or {}
+    force = bool(data.get('force'))
+
+    member_ids = fetch_all_discord_member_ids()
+    if member_ids is None:
+        return jsonify({'error': 'Не удалось получить список участников Discord'}), 503
+    if not member_ids:
+        return jsonify({'error': 'Discord вернул пустой список участников'}), 503
+
+    expected = fetch_guild_member_count()
+    if not force and not _cleanup_threshold_ok(len(member_ids), expected):
+        return jsonify({
+            'error': 'Список участников выглядит неполным — очистка отменена',
+            'discord_members': len(member_ids),
+            'expected_members': expected,
+            'threshold_ok': False,
+        }), 409
+
+    counts = get_db().purge_absent_members(member_ids) or {}
+    _invalidate_user_index()
+    total = sum(counts.values())
+
+    try:
+        logs_manager.log_site_action(
+            action='Очистка БД от ушедших участников',
+            description=(
+                f"Удалено записей: {total}. "
+                f"users={counts.get('users', 0)}, "
+                f"presence_cache={counts.get('presence_cache', 0)}, "
+                f"site_roles={counts.get('site_roles', 0)}, "
+                f"sessions={counts.get('sessions', 0)}. "
+                f"Участников Discord: {len(member_ids)} (ожидалось ~{expected})."
+            ),
+            user_id=session.get('user_id', ''),
+            user_name=session.get('username', 'Unknown')
+        )
+    except Exception as e:
+        logging.warning(f"Очистка БД: не удалось записать лог: {e}")
+
+    return jsonify({
+        'success': True,
+        'counts': counts,
+        'total': total,
+        'discord_members': len(member_ids),
+        'expected_members': expected,
+        'threshold_ok': True,
+        'checked_at': datetime.now().isoformat(timespec='seconds'),
+    })
 
 @app.route('/api/stats/inactive')
 @login_required
