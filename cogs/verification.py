@@ -181,6 +181,12 @@ class QuestionChoiceView(discord.ui.View):
                 'Эта анкета принадлежит другому пользователю.', ephemeral=True
             )
             return False
+        # Кнопки старого вопроса могли остаться активными, если ответ пришёл текстом.
+        if self.cog._questionnaire_state.get(self.member.id) != self.index:
+            await interaction.response.send_message(
+                'Этот вопрос уже пройден.', ephemeral=True
+            )
+            return False
         return True
 
     async def handle_choice(self, interaction, value):
@@ -276,6 +282,12 @@ class QuestionMultiView(discord.ui.View):
         if interaction.user.id != self.member.id:
             await interaction.response.send_message(
                 'Эта анкета принадлежит другому пользователю.', ephemeral=True
+            )
+            return False
+        # Кнопки старого вопроса могли остаться активными, если ответ пришёл текстом.
+        if self.cog._questionnaire_state.get(self.member.id) != self.index:
+            await interaction.response.send_message(
+                'Этот вопрос уже пройден.', ephemeral=True
             )
             return False
         return True
