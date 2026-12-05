@@ -3,24 +3,31 @@
 {% block title %}Анкеты{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <h1><i class="fas fa-clipboard-list"></i> Анкеты рекрутинга</h1>
-    <p class="text-muted">Заполненные анкеты новичков клана</p>
+<div class="page-header d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+        <h1><i class="fas fa-clipboard-list"></i> Анкеты рекрутинга</h1>
+        <p class="text-muted mb-0">Ответы новичков клана: опыт, активность и планы в Warframe</p>
+    </div>
+    <span class="badge q-count-badge" id="q-count-badge"><i class="fas fa-circle-notch fa-spin me-1"></i> загрузка</span>
 </div>
 
-<!-- Фильтр по дате -->
-<div class="card mb-4">
+<!-- Поиск -->
+<div class="card mb-4 q-search-card">
     <div class="card-body">
         <div class="row g-3 align-items-end">
-            <div class="col-md-4">
-                <label class="form-label">Поиск по нику, ID или имени</label>
-                <input type="text" class="form-control" id="q-search" placeholder="Никнейм, Discord ID или имя..." autocomplete="off">
+            <div class="col-md-5">
+                <label class="form-label">Поиск по нику, ID или ответам</label>
+                <div class="q-search-wrap">
+                    <i class="fas fa-search q-search-icon"></i>
+                    <input type="text" class="form-control q-search-input" id="q-search"
+                           placeholder="Никнейм, Discord ID, имя или ответ..." autocomplete="off">
+                </div>
             </div>
             <div class="col-md-3 d-flex gap-2">
                 <button class="btn btn-primary" onclick="loadQuestionnaires(1)">
                     <i class="fas fa-filter"></i> Найти
                 </button>
-                <button class="btn btn-outline-secondary" onclick="resetQuestionnaireSearch()">
+                <button class="btn btn-outline-secondary" onclick="resetQuestionnaireSearch()" title="Сбросить поиск">
                     <i class="fas fa-sync"></i>
                 </button>
             </div>
@@ -30,21 +37,28 @@
 
 <!-- Статистика -->
 <div class="row mb-4 g-3">
-    <div class="col-md-4 col-6">
+    <div class="col-md-3 col-6">
         <div class="stat-card text-center p-3">
             <div class="stat-icon" style="color: var(--violet);"><i class="fas fa-file-alt"></i></div>
             <div class="stat-number" id="stat-total">0</div>
             <div class="stat-label">Всего анкет</div>
         </div>
     </div>
-    <div class="col-md-4 col-6">
+    <div class="col-md-3 col-6">
+        <div class="stat-card text-center p-3">
+            <div class="stat-icon" style="color: var(--green);"><i class="fas fa-sparkles"></i></div>
+            <div class="stat-number" id="stat-new">0</div>
+            <div class="stat-label">Новых за 7 дней</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
         <div class="stat-card text-center p-3">
             <div class="stat-icon" style="color: var(--cyan);"><i class="fas fa-users"></i></div>
             <div class="stat-number" id="stat-on-page">0</div>
             <div class="stat-label">На странице</div>
         </div>
     </div>
-    <div class="col-md-4 col-6">
+    <div class="col-md-3 col-6">
         <div class="stat-card text-center p-3">
             <div class="stat-icon" style="color: var(--gold);"><i class="fas fa-calendar-alt"></i></div>
             <div class="stat-number" id="stat-latest" style="font-size:0.9rem;">—</div>
@@ -54,9 +68,10 @@
 </div>
 
 <!-- Список анкет -->
-<div class="card">
-    <div class="card-header">
+<div class="card q-list-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0"><i class="fas fa-list"></i> Список анкет</h5>
+        <small class="text-muted" id="q-page-info"></small>
     </div>
     <div class="card-body">
         <div id="q-container">
@@ -74,13 +89,35 @@
 
 {% block scripts %}
 <style>
+.q-count-badge {
+  background: rgba(0, 212, 255, 0.12);
+  border: 1px solid rgba(0, 212, 255, 0.35);
+  color: var(--cyan);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.q-search-card {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.08), rgba(0, 212, 255, 0.04));
+}
+.q-search-wrap { position: relative; }
+.q-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+  z-index: 2;
+}
+.q-search-input { padding-left: 40px; }
 .q-card-glass {
   background: var(--bg-card-glass);
   backdrop-filter: blur(16px);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-lg);
-  margin-bottom: 16px;
-  transition: all 0.25s;
+  margin-bottom: 18px;
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
   position: relative;
   overflow: hidden;
 }
@@ -102,42 +139,152 @@
 .q-card-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px 12px;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px 14px;
   border-bottom: 1px solid var(--border-glass);
+  flex-wrap: wrap;
 }
-.q-card-body {
-  padding: 16px 20px 20px;
+.q-identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.q-avatar {
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(0, 212, 255, 0.35);
+  box-shadow: 0 0 18px rgba(0, 212, 255, 0.15);
+  flex-shrink: 0;
 }
 .q-name {
-  color: var(--cyan);
+  color: var(--text-primary);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  word-break: break-word;
 }
-.q-field {
-  margin-bottom: 12px;
+.q-level {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  color: var(--gold);
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: middle;
 }
+.q-sub {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.q-nick { color: var(--cyan); font-weight: 600; }
+.q-id {
+  cursor: pointer;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-glass);
+  transition: all 0.2s;
+}
+.q-id:hover { border-color: var(--cyan); color: var(--cyan); }
+.q-date { color: var(--text-secondary); font-size: 0.78rem; }
+.q-relative { color: var(--text-muted); font-size: 0.72rem; }
+.q-new {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(40, 167, 69, 0.16);
+  border: 1px solid rgba(40, 167, 69, 0.45);
+  color: #43e97b;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  margin-bottom: 6px;
+}
+.q-card-body { padding: 16px 20px 18px; }
+.q-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.q-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-glass);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+}
+.q-chip i { color: var(--cyan); }
+.q-chip-voice i { color: var(--green); }
+.q-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 22px;
+}
+.q-field { margin-bottom: 2px; min-width: 0; }
+.q-field-wide { grid-column: 1 / -1; }
 .q-field-label {
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  font-weight: 600;
+  font-weight: 700;
+  margin-bottom: 3px;
 }
 .q-field-value {
   color: var(--text-primary);
   font-size: 0.88rem;
-  margin-top: 3px;
-  line-height: 1.5;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
-.q-date {
+.q-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.q-tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.14);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #c4b5fd;
+  font-size: 0.76rem;
+}
+.q-section { margin-top: 16px; }
+.q-section-title {
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border-glass);
 }
+.q-extra { margin-top: 12px; }
+.q-toggle {
+  margin-top: 14px;
+  background: transparent;
+  border: 1px solid var(--border-glass);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-size: 0.8rem;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.q-toggle:hover { border-color: var(--cyan); color: var(--cyan); }
+.q-toggle i { transition: transform 0.2s; }
+.q-toggle.open i { transform: rotate(180deg); }
 .q-pagination {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
   margin-top: 20px;
 }
 .q-pagination button {
@@ -150,7 +297,7 @@
   transition: all 0.2s;
   font-size: 0.82rem;
 }
-.q-pagination button:hover {
+.q-pagination button:hover:not(:disabled) {
   background: var(--bg-glass-hover);
   border-color: var(--border-glass-hover);
   color: var(--text-primary);
@@ -160,13 +307,23 @@
   border-color: var(--cyan);
   color: var(--cyan);
 }
-.q-pagination button:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
+.q-pagination button:disabled { opacity: 0.3; cursor: not-allowed; }
+.q-empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--text-muted);
+}
+.q-empty i { font-size: 2.6rem; opacity: 0.3; margin-bottom: 12px; display: block; }
+@media (max-width: 575.98px) {
+  .q-card-header { padding: 14px 15px 12px; }
+  .q-card-body { padding: 13px 15px 15px; }
+  .q-avatar { width: 44px; height: 44px; }
+  .q-grid { grid-template-columns: 1fr; }
 }
 </style>
 <script>
 let currentPage = 1;
+let questionnaireMeta = {fields: [], categories: {}};
 
 const qSearchPicker = initUserPicker(document.getElementById('q-search'), {
     onSelect: () => loadQuestionnaires(1)
@@ -184,20 +341,186 @@ document.getElementById('q-search').addEventListener('keydown', function(e) {
     }
 });
 
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text == null ? '' : String(text);
+    return div.innerHTML;
+}
+
+function meaningful(value) {
+    const text = String(value == null ? '' : value).trim();
+    if (!text || ['не указано', '-', '—', 'n/a'].includes(text.toLowerCase())) return '';
+    return text;
+}
+
+function parseFilledAt(value) {
+    const match = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(String(value || ''));
+    if (!match) return null;
+    return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+}
+
+function isNewQuestionnaire(filledAt) {
+    const date = parseFilledAt(filledAt);
+    if (!date) return false;
+    return (Date.now() - date.getTime()) < 7 * 24 * 60 * 60 * 1000;
+}
+
+function relativeDate(filledAt) {
+    const date = parseFilledAt(filledAt);
+    if (!date) return '';
+    const days = Math.floor((Date.now() - date.getTime()) / (24 * 60 * 60 * 1000));
+    if (days <= 0) return 'сегодня';
+    if (days === 1) return 'вчера';
+    if (days < 7) return days + ' дн. назад';
+    return '';
+}
+
+function avatarUrl(q) {
+    const hash = q.avatar && q.avatar !== '0' ? q.avatar : '';
+    if (hash) {
+        return `https://cdn.discordapp.com/avatars/${encodeURIComponent(q.user_id)}/${encodeURIComponent(hash)}.png?size=64`;
+    }
+    return 'https://cdn.discordapp.com/embed/avatars/0.png';
+}
+
+function copyId(id) {
+    const text = String(id);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+            .then(() => showToast('Discord ID скопирован', 'success'))
+            .catch(() => showToast('Не удалось скопировать ID', 'danger'));
+    } else {
+        showToast('ID: ' + text, 'info');
+    }
+}
+
+function renderField(q, field) {
+    const value = meaningful(q[field.key]);
+    if (!value) return '';
+
+    let content;
+    if (field.display === 'tags') {
+        const tags = value.split(',').map(item => item.trim()).filter(Boolean);
+        content = '<div class="q-tags">' + tags.map(tag =>
+            `<span class="q-tag">${escapeHtml(tag)}</span>`
+        ).join('') + '</div>';
+    } else {
+        content = `<div class="q-field-value">${escapeHtml(value)}</div>`;
+    }
+
+    return `<div class="q-field ${field.display === 'tags' ? 'q-field-wide' : ''}">
+        <div class="q-field-label">${field.icon || '•'} ${escapeHtml(field.label)}</div>
+        ${content}
+    </div>`;
+}
+
+function renderExtra(q, extraFields) {
+    const byCategory = {};
+    for (const field of extraFields) {
+        const key = field.category || 'clan';
+        if (!byCategory[key]) byCategory[key] = [];
+        byCategory[key].push(field);
+    }
+
+    let html = '';
+    for (const [key, meta] of Object.entries(questionnaireMeta.categories || {})) {
+        const fields = byCategory[key];
+        if (!fields || fields.length === 0) continue;
+        html += `<div class="q-section">
+            <div class="q-section-title">${meta.icon || '•'} ${escapeHtml(meta.title || key)}</div>
+            <div class="q-grid">${fields.map(field => renderField(q, field)).join('')}</div>
+        </div>`;
+    }
+    return html;
+}
+
+function toggleExtra(id, button) {
+    const box = document.getElementById('q-extra-' + id);
+    if (!box) return;
+    const isHidden = box.style.display === 'none';
+    box.style.display = isHidden ? 'block' : 'none';
+    button.classList.toggle('open', isHidden);
+    const label = button.querySelector('span');
+    if (label) label.textContent = isHidden ? 'Свернуть' : (button.dataset.more || 'Показать все ответы');
+}
+
+function renderQuestionnaireCard(q) {
+    const fields = questionnaireMeta.fields || [];
+    const name = meaningful(q.name) || meaningful(q.nickname) || 'Без имени';
+    const nickname = meaningful(q.nickname);
+    const showNick = nickname && nickname !== name;
+
+    const age = meaningful(q.age);
+    const voice = meaningful(q.voice_chat);
+
+    let chips = '';
+    if (age) {
+        chips += `<span class="q-chip"><i class="fas fa-birthday-cake"></i>${escapeHtml(age)}</span>`;
+    }
+    if (voice) {
+        chips += `<span class="q-chip q-chip-voice"><i class="fas fa-microphone"></i>${escapeHtml(voice)}</span>`;
+    }
+
+    const primaryFields = fields.filter(field =>
+        field.primary && !['name', 'age', 'voice_chat'].includes(field.key) && meaningful(q[field.key])
+    );
+    const extraFields = fields.filter(field => !field.primary && meaningful(q[field.key]));
+    const extraId = 'q-extra-' + q.user_id;
+    const moreLabel = `Показать все ответы (${extraFields.length})`;
+
+    const newBadge = isNewQuestionnaire(q.filled_at)
+        ? '<div><span class="q-new">NEW</span></div>' : '';
+    const relative = relativeDate(q.filled_at);
+
+    return `
+    <div class="q-card-glass">
+        <div class="q-card-header">
+            <div class="q-identity">
+                <img class="q-avatar" src="${avatarUrl(q)}" alt="avatar"
+                     onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+                <div>
+                    <div class="q-name">${escapeHtml(name)}${q.level > 1 ? `<span class="q-level">Ур. ${Number(q.level) || 1}</span>` : ''}</div>
+                    <div class="q-sub">
+                        ${showNick ? `<span class="q-nick">@${escapeHtml(nickname)}</span>` : ''}
+                        <span class="q-id" onclick="copyId('${q.user_id}')" title="Скопировать Discord ID">
+                            <code>${escapeHtml(q.user_id)}</code> <i class="far fa-copy"></i>
+                        </span>
+                        <a href="https://discord.com/users/${encodeURIComponent(q.user_id)}" target="_blank"
+                           rel="noopener" title="Открыть профиль в Discord"><i class="fab fa-discord"></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="text-end">
+                ${newBadge}
+                <div class="q-date"><i class="far fa-clock me-1"></i>${escapeHtml(q.filled_at || 'Дата не указана')}</div>
+                ${relative ? `<div class="q-relative">${relative}</div>` : ''}
+            </div>
+        </div>
+        <div class="q-card-body">
+            ${chips ? `<div class="q-chip-row">${chips}</div>` : ''}
+            ${primaryFields.length ? `<div class="q-grid">${primaryFields.map(field => renderField(q, field)).join('')}</div>` : ''}
+            ${extraFields.length ? `
+                <div class="q-extra" id="${extraId}" style="display:none;">${renderExtra(q, extraFields)}</div>
+                <button class="q-toggle" data-more="${moreLabel}" onclick="toggleExtra('${q.user_id}', this)">
+                    <i class="fas fa-chevron-down"></i><span>${moreLabel}</span>
+                </button>` : ''}
+        </div>
+    </div>`;
+}
+
 async function loadQuestionnaires(page) {
     currentPage = page || 1;
     const container = document.getElementById('q-container');
     const searchInput = document.getElementById('q-search');
     const search = searchInput.value.trim();
     const searchUserId = getUserPickerId(searchInput);
-    
+
     container.innerHTML = `
         <div class="text-center py-4">
             <div class="spinner-border text-primary" role="status"></div>
             <p class="mt-2">Загрузка...</p>
-        </div>
-    `;
-    
+        </div>`;
+
     try {
         const params = new URLSearchParams({page: String(currentPage)});
         if (search) params.set('search', search);
@@ -205,108 +528,73 @@ async function loadQuestionnaires(page) {
 
         const resp = await fetch(`/api/questionnaires?${params.toString()}`);
         const data = await resp.json();
-        
+        if (!resp.ok) throw new Error(data.error || ('HTTP ' + resp.status));
+
         const qList = Array.isArray(data.questionnaires) ? data.questionnaires : [];
         const total = data.total || 0;
         const totalPages = data.total_pages || 1;
-        const page = data.page || 1;
-        
-        // Статистика
+        const pageNumber = data.page || 1;
+
+        questionnaireMeta = {
+            fields: data.fields || [],
+            categories: data.categories || {}
+        };
+
         document.getElementById('stat-total').textContent = total;
+        document.getElementById('stat-new').textContent = data.new_total || 0;
         document.getElementById('stat-on-page').textContent = qList.length;
-        if (qList.length > 0) {
-            const lastDate = qList[0].filled_at || '—';
-            document.getElementById('stat-latest').textContent = lastDate.substring(0, 10);
-        }
-        
+        document.getElementById('stat-latest').textContent = qList.length
+            ? String(qList[0].filled_at || '—').substring(0, 10) : '—';
+        document.getElementById('q-page-info').textContent = total
+            ? `Страница ${pageNumber} из ${totalPages}` : '';
+
+        const badge = document.getElementById('q-count-badge');
+        const fieldCount = questionnaireMeta.fields.length;
+        badge.innerHTML = `<i class="fas fa-clipboard-check me-1"></i>${fieldCount ? fieldCount + ' вопросов' : 'анкета'}`;
+
         if (qList.length === 0) {
             container.innerHTML = `
-                <div class="text-center text-muted py-5">
-                    <i class="fas fa-clipboard fa-3x mb-3" style="opacity:0.3;"></i>
-                    <p>Анкет пока нет</p>
-                </div>
-            `;
+                <div class="q-empty">
+                    <i class="fas fa-clipboard"></i>
+                    <h5>Анкет пока нет</h5>
+                    <p class="mb-0">${search ? 'По вашему запросу ничего не найдено.' : 'Как только участники заполнят анкету, она появится здесь.'}</p>
+                </div>`;
             return;
         }
-        
-        let html = `<div class="mb-3 text-muted small"><i class="fas fa-database me-1"></i>Всего анкет: <strong>${total}</strong> · Страница ${page} из ${totalPages}</div>`;
-        
-        for (const q of qList) {
-            html += `
-                <div class="q-card-glass">
-                    <div class="q-card-header">
-                        <div>
-                            <span class="q-name"><i class="fas fa-user-circle me-1"></i>${escapeHtml(q.name || 'Не указано')}</span>
-                            <span class="text-muted ms-2" style="font-size:0.82rem;">(${escapeHtml(q.nickname || q.username || '')})</span>
-                        </div>
-                        <span class="q-date"><i class="far fa-clock me-1"></i>${q.filled_at || 'N/A'}</span>
-                    </div>
-                    <div class="q-card-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="q-field">
-                                    <div class="q-field-label"><i class="fas fa-birthday-cake me-1" style="color:var(--rose);"></i>Возраст</div>
-                                    <div class="q-field-value">${escapeHtml(q.age || 'Не указано')}</div>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="q-field">
-                                    <div class="q-field-label"><i class="fas fa-sitemap me-1" style="color:var(--gold);"></i>Интерес к подразделениям</div>
-                                    <div class="q-field-value">${escapeHtml(q.subdivision_interest || 'Не указано')}</div>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="q-field">
-                                    <div class="q-field-label"><i class="fas fa-eye me-1" style="color:var(--cyan);"></i>Ожидания от клана</div>
-                                    <div class="q-field-value">${escapeHtml(q.expectations || 'Не указано')}</div>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="q-field">
-                                    <div class="q-field-label"><i class="fas fa-hand-peace me-1" style="color:var(--green);"></i>Что может дать клану</div>
-                                    <div class="q-field-value">${escapeHtml(q.contribution || 'Не указано')}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-        
-        // Пагинация
+
+        let html = `<div class="mb-3 text-muted small">
+            <i class="fas fa-database me-1"></i>Найдено анкет: <strong>${total}</strong>
+            ${search ? ` · поиск: <strong>${escapeHtml(search)}</strong>` : ''}
+        </div>`;
+
+        html += qList.map(renderQuestionnaireCard).join('');
+
         if (totalPages > 1) {
             html += '<div class="q-pagination">';
-            html += `<button ${page <= 1 ? 'disabled' : ''} onclick="loadQuestionnaires(${page - 1})"><i class="fas fa-chevron-left"></i></button>`;
-            
+            html += `<button ${pageNumber <= 1 ? 'disabled' : ''} onclick="loadQuestionnaires(${pageNumber - 1})"><i class="fas fa-chevron-left"></i></button>`;
+
             for (let i = 1; i <= totalPages; i++) {
-                if (i === 1 || i === totalPages || (i >= page - 2 && i <= page + 2)) {
-                    html += `<button class="${i === page ? 'active' : ''}" onclick="loadQuestionnaires(${i})">${i}</button>`;
-                } else if (i === page - 3 || i === page + 3) {
-                    html += `<button disabled>...</button>`;
+                if (i === 1 || i === totalPages || (i >= pageNumber - 2 && i <= pageNumber + 2)) {
+                    html += `<button class="${i === pageNumber ? 'active' : ''}" onclick="loadQuestionnaires(${i})">${i}</button>`;
+                } else if (i === pageNumber - 3 || i === pageNumber + 3) {
+                    html += '<button disabled>...</button>';
                 }
             }
-            
-            html += `<button ${page >= totalPages ? 'disabled' : ''} onclick="loadQuestionnaires(${page + 1})"><i class="fas fa-chevron-right"></i></button>`;
+
+            html += `<button ${pageNumber >= totalPages ? 'disabled' : ''} onclick="loadQuestionnaires(${pageNumber + 1})"><i class="fas fa-chevron-right"></i></button>`;
             html += '</div>';
         }
-        
+
         container.innerHTML = html;
-        
+
     } catch (e) {
         container.innerHTML = `
-            <div class="text-center text-muted py-4">
-                <i class="fas fa-exclamation-circle fa-3x mb-3"></i>
+            <div class="q-empty">
+                <i class="fas fa-exclamation-circle"></i>
                 <h5>Ошибка загрузки</h5>
-                <p>${e.message}</p>
-            </div>
-        `;
+                <p class="mb-0">${escapeHtml(e.message)}</p>
+            </div>`;
     }
-}
-
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text || '';
-    return div.innerHTML;
 }
 
 loadQuestionnaires(1);

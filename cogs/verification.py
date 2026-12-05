@@ -12,6 +12,8 @@ from config import (VERIFICATION_CHANNEL_ID, WELCOME_CHANNEL_ID, GUEST_ROLE_ID,
                     RULES_CHANNEL_ID, GUILD_ID)
 import config
 from utils.database import Database
+from utils.questionnaire import (RECRUITMENT_QUESTIONS, QUESTION_BY_KEY,
+                                 QUESTIONNAIRE_CATEGORIES)
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +22,314 @@ PANEL_FOOTER_MARKER = "Arasaka Plaza • Система верификации"
 RULES_PANEL_FOOTER_MARKER = "Arasaka Plaza • Ознакомление с правилами"
 
 NICKNAME_ALLOWED = r'^[a-zA-Z0-9_\-\.\[\] ]+$'
+
+# Цвета категорий анкеты (Discord embed)
+QUESTION_CATEGORY_COLORS = {
+    'about': discord.Color.blurple(),
+    'game': discord.Color.teal(),
+    'clan': discord.Color.purple(),
+}
+
+
+def _progress_bar(index, total, width=10):
+    """Текстовый прогресс-бар для embed."""
+    total = max(1, total)
+    filled = max(1, min(width, round((index + 1) / total * width)))
+    return '▰' * filled + '▱' * (width - filled)
+
+
+def _truncate(text, limit=1024):
+    """Обрезает текст под ограничение поля Discord embed."""
+    value = str(text if text not in (None, '') else 'Не указано')
+    if len(value) <= limit:
+        return value
+    return value[:limit - 1] + '…'
+
+
+def _category_title(category):
+    meta = QUESTIONNAIRE_CATEGORIES.get(category) or {}
+    icon = meta.get('icon', '📋')
+    title = meta.get('title', 'Анкета')
+    return f"{icon} {title}"
+
+
+def _build_welcome_embed(member):
+    """Красивое приветствие перед началом анкеты."""
+    counts = {}
+    for question in RECRUITMENT_QUESTIONS:
+        counts[question['category']] = counts.get(question['category'], 0) + 1
+
+    lines = []
+    for key, meta in QUESTIONNAIRE_CATEGORIES.items():
+        count = counts.get(key, 0)
+        if count:
+            lines.append(f"{meta['icon']} **{meta['title']}** — {count} вопр.")
+
+    embed = discord.Embed(
+        title="📋 Анкета рекрута Arasaka Plaza",
+        description=(
+            f"Привет, **{member.display_name}**! 🎉\n\n"
+            "Добро пожаловать в клан. Заполни, пожалуйста, анкету — "
+            "она поможет нам познакомиться и подобрать тебе занятие по душе.\n\n"
+            f"**Всего вопросов:** {len(RECRUITMENT_QUESTIONS)}\n"
+            + '\n'.join(lines)
+            + "\n\n💡 Где есть кнопки — просто выбери вариант. "
+            "В остальных вопросах напиши ответ следующим сообщением.\n"
+            "Пропустить вопрос можно кнопкой «Пропустить» или ответом «-»."
+        ),
+        color=discord.Color.blurple()
+    )
+    embed.set_footer(text="Ответы увидит только администрация клана")
+    return embed
+
+
+def _build_question_embed(index):
+    """Embed текущего вопроса с прогресс-баром и категорией."""
+    question = RECRUITMENT_QUESTIONS[index]
+    total = len(RECRUITMENT_QUESTIONS)
+    category = question.get('category', 'clan')
+    color = QUESTION_CATEGORY_COLORS.get(category, discord.Color.gold())
+
+    embed = discord.Embed(
+        title=f"{question['icon']} Вопрос {index + 1} из {total}",
+        description=(
+            f"`{_progress_bar(index, total)}`  **{index + 1}/{total}**\n\n"
+            f"{_category_title(category)}\n\n"
+            f"{question['question']}"
+        ),
+        color=color
+    )
+
+    if question.get('type') in ('choice', 'multi'):
+        hint = 'Выбери вариант ниже'
+    else:
+        hint = 'Напиши ответ следующим сообщением'
+    if question.get('optional'):
+        hint += ' • вопрос необязательный'
+    embed.set_footer(text=hint)
+    return embed
+
+
+def _build_answered_embed(index, value):
+    """Короткое подтверждение выбранного ответа."""
+    question = RECRUITMENT_QUESTIONS[index]
+    embed = discord.Embed(
+        title="✅ Ответ сохранён",
+        description=(
+            f"{question['icon']} **{question['label']}**\n"
+            f"{_truncate(value, 1024)}"
+        ),
+        color=discord.Color.green()
+    )
+    return embed
+
+
+class _ChoiceButton(discord.ui.Button):
+    def __init__(self, view, option):
+        super().__init__(
+            label=str(option['label'])[:80],
+            emoji=option.get('emoji'),
+            style=discord.ButtonStyle.primary,
+        )
+        self.parent_view = view
+        self.value = option['value']
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.handle_choice(interaction, self.value)
+
+
+class _OtherButton(discord.ui.Button):
+    def __init__(self, view):
+        super().__init__(label='Другой вариант', emoji='✏️',
+                         style=discord.ButtonStyle.secondary)
+        self.parent_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.handle_other(interaction)
+
+
+class _SkipButton(discord.ui.Button):
+    def __init__(self, view):
+        super().__init__(label='Пропустить', emoji='⏭️',
+                         style=discord.ButtonStyle.secondary)
+        self.parent_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.handle_skip(interaction)
+
+
+class QuestionChoiceView(discord.ui.View):
+    """Кнопки для вопроса с одним вариантом ответа."""
+
+    def __init__(self, cog, member, index, dm_channel):
+        super().__init__(timeout=900)
+        self.cog = cog
+        self.member = member
+        self.index = index
+        self.dm_channel = dm_channel
+
+        question = RECRUITMENT_QUESTIONS[index]
+        for option in question.get('options', []):
+            self.add_item(_ChoiceButton(self, option))
+        self.add_item(_OtherButton(self))
+        if question.get('optional'):
+            self.add_item(_SkipButton(self))
+
+    async def _check_author(self, interaction):
+        if interaction.user.id != self.member.id:
+            await interaction.response.send_message(
+                'Эта анкета принадлежит другому пользователю.', ephemeral=True
+            )
+            return False
+        return True
+
+    async def handle_choice(self, interaction, value):
+        if not await self._check_author(interaction):
+            return
+        self.cog._save_answer(self.member.id, self.index, value)
+        await interaction.response.edit_message(
+            embed=_build_answered_embed(self.index, value), view=None
+        )
+        await self.cog._advance_question(self.member, self.dm_channel)
+
+    async def handle_other(self, interaction):
+        if not await self._check_author(interaction):
+            return
+        await interaction.response.edit_message(
+            embed=discord.Embed(
+                title='✏️ Свой вариант',
+                description='Напиши свой ответ следующим сообщением.',
+                color=discord.Color.gold()
+            ),
+            view=None
+        )
+
+    async def handle_skip(self, interaction):
+        if not await self._check_author(interaction):
+            return
+        self.cog._save_answer(self.member.id, self.index, 'Не указано')
+        await interaction.response.edit_message(
+            embed=_build_answered_embed(self.index, 'Не указано'), view=None
+        )
+        await self.cog._advance_question(self.member, self.dm_channel)
+
+
+class _MultiSelect(discord.ui.Select):
+    def __init__(self, view, question):
+        options = [
+            discord.SelectOption(
+                label=str(option['label'])[:100],
+                value=str(option['value']),
+                emoji=option.get('emoji'),
+            )
+            for option in question.get('options', [])
+        ]
+        super().__init__(
+            placeholder='Выбери один или несколько вариантов',
+            min_values=1,
+            max_values=max(1, len(options)),
+            options=options,
+        )
+        self.parent_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.handle_select(interaction, self.values)
+
+
+class _MultiDoneButton(discord.ui.Button):
+    def __init__(self, view):
+        super().__init__(label='Готово', emoji='✅',
+                         style=discord.ButtonStyle.success)
+        self.parent_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.handle_done(interaction)
+
+
+class _MultiSkipButton(discord.ui.Button):
+    def __init__(self, view):
+        super().__init__(label='Пропустить', emoji='⏭️',
+                         style=discord.ButtonStyle.secondary)
+        self.parent_view = view
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.handle_skip(interaction)
+
+
+class QuestionMultiView(discord.ui.View):
+    """Множественный выбор для вопроса «Любимые активности»."""
+
+    def __init__(self, cog, member, index, dm_channel):
+        super().__init__(timeout=900)
+        self.cog = cog
+        self.member = member
+        self.index = index
+        self.dm_channel = dm_channel
+        self.selected = []
+
+        question = RECRUITMENT_QUESTIONS[index]
+        self.add_item(_MultiSelect(self, question))
+        self.add_item(_MultiDoneButton(self))
+        self.add_item(_MultiSkipButton(self))
+
+    async def _check_author(self, interaction):
+        if interaction.user.id != self.member.id:
+            await interaction.response.send_message(
+                'Эта анкета принадлежит другому пользователю.', ephemeral=True
+            )
+            return False
+        return True
+
+    async def handle_select(self, interaction, values):
+        if not await self._check_author(interaction):
+            return
+        self.selected = list(values)
+        question = RECRUITMENT_QUESTIONS[self.index]
+        labels = [
+            option['label'] for option in question.get('options', [])
+            if option['value'] in self.selected
+        ]
+        await interaction.response.edit_message(
+            embed=discord.Embed(
+                title='⚔️ Любимые активности',
+                description=(
+                    '**Выбрано:**\n' + '\n'.join(f'• {label}' for label in labels) +
+                    '\n\nНажми **Готово**, когда закончишь, или выбери ещё.'
+                ),
+                color=discord.Color.teal()
+            ),
+            view=self
+        )
+
+    async def handle_done(self, interaction):
+        if not await self._check_author(interaction):
+            return
+        if not self.selected:
+            await interaction.response.send_message(
+                'Выбери хотя бы один вариант или нажми «Пропустить».',
+                ephemeral=True
+            )
+            return
+        question = RECRUITMENT_QUESTIONS[self.index]
+        labels = [
+            option['label'] for option in question.get('options', [])
+            if option['value'] in self.selected
+        ]
+        value = ', '.join(labels)
+        self.cog._save_answer(self.member.id, self.index, value)
+        await interaction.response.edit_message(
+            embed=_build_answered_embed(self.index, value), view=None
+        )
+        await self.cog._advance_question(self.member, self.dm_channel)
+
+    async def handle_skip(self, interaction):
+        if not await self._check_author(interaction):
+            return
+        self.cog._save_answer(self.member.id, self.index, 'Не указано')
+        await interaction.response.edit_message(
+            embed=_build_answered_embed(self.index, 'Не указано'), view=None
+        )
+        await self.cog._advance_question(self.member, self.dm_channel)
 
 
 class VerificationPanelView(discord.ui.View):
@@ -46,31 +356,6 @@ class RulesConsentView(discord.ui.View):
                        style=discord.ButtonStyle.success, custom_id="ordis:rules_accept")
     async def accept_rules(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.cog._handle_rules_accept(interaction)
-
-
-# Вопросы рекрутинга (задаются по очереди через ЛС)
-RECRUITMENT_QUESTIONS = [
-    {
-        'key': 'name',
-        'question': '👋 **Как тебя зовут?**',
-    },
-    {
-        'key': 'age',
-        'question': '🎂 **Сколько тебе лет?**\n_Можно не отвечать, если не хочешь._',
-    },
-    {
-        'key': 'subdivision_interest',
-        'question': '🏗️ **Заинтересован ли ты в участии в подразделениях (строитель, рекрутер)?**\n_Если да — в каких? Если нет — просто напиши «нет»._',
-    },
-    {
-        'key': 'expectations',
-        'question': '🤔 **Что ты ожидаешь от клана?**',
-    },
-    {
-        'key': 'contribution',
-        'question': '💪 **Что ты можешь дать клану?**',
-    },
-]
 
 
 def _build_panel_embed() -> discord.Embed:
@@ -645,24 +930,33 @@ class Verification(commands.Cog):
             return
 
         dm_channel = await member.create_dm()
-        welcome_embed = discord.Embed(
-            title="📋 Анкета рекрута",
-            description=(
-                f"Привет, **{member.display_name}**! 🎉\n\n"
-                f"Добро пожаловать в **Arasaka Plaza**!\n"
-                f"Пожалуйста, заполни короткую анкету — это поможет нам лучше тебя узнать.\n\n"
-                f"⚠️ **Важно:** Пиши адекватно и по делу. Данные анкеты проверяются администрацией!\n\n"
-                f"Всего **{len(RECRUITMENT_QUESTIONS)}** вопросов. "
-                f"Отвечай на каждый по очереди.\n"
-                f"_Чтобы пропустить вопрос — напиши «-» или «пропустить»._"
-            ),
-            color=discord.Color.blurple()
-        )
-        await dm_channel.send(embed=welcome_embed)
+        await dm_channel.send(embed=_build_welcome_embed(member))
 
         # Начинаем с вопроса 0
         self._questionnaire_state[user_id] = 0
         await self._send_current_question(member, dm_channel)
+
+    def _save_answer(self, user_id, q_index, answer):
+        """Сохраняет ответ на текущий вопрос."""
+        question = RECRUITMENT_QUESTIONS[q_index]
+        value = str(answer or '').strip() or 'Не указано'
+        if user_id not in self._questionnaire_answers:
+            self._questionnaire_answers[user_id] = {}
+        self._questionnaire_answers[user_id][question['key']] = value
+
+    async def _advance_question(self, member, dm_channel):
+        """Переходит к следующему вопросу или завершает анкету."""
+        user_id = member.id
+        q_index = self._questionnaire_state.get(user_id)
+        if q_index is None:
+            return
+
+        next_index = q_index + 1
+        if next_index >= len(RECRUITMENT_QUESTIONS):
+            await self._complete_questionnaire(member)
+        else:
+            self._questionnaire_state[user_id] = next_index
+            await self._send_current_question(member, dm_channel)
 
     async def _send_current_question(self, member, dm_channel):
         """Отправляет текущий вопрос из анкеты."""
@@ -672,18 +966,19 @@ class Verification(commands.Cog):
         if q_index is None or q_index >= len(RECRUITMENT_QUESTIONS):
             return
 
-        question_data = RECRUITMENT_QUESTIONS[q_index]
+        question = RECRUITMENT_QUESTIONS[q_index]
+        embed = _build_question_embed(q_index)
 
-        embed = discord.Embed(
-            title=f"Вопрос {q_index + 1}/{len(RECRUITMENT_QUESTIONS)}",
-            description=question_data['question'],
-            color=discord.Color.gold()
-        )
-        embed.set_footer(text="Напиши свой ответ следующим сообщением")
-        await dm_channel.send(embed=embed)
+        view = None
+        if question.get('type') == 'choice':
+            view = QuestionChoiceView(self, member, q_index, dm_channel)
+        elif question.get('type') == 'multi':
+            view = QuestionMultiView(self, member, q_index, dm_channel)
+
+        await dm_channel.send(embed=embed, view=view)
 
     async def _handle_questionnaire_answer(self, message):
-        """Обрабатывает ответ на вопрос анкеты."""
+        """Обрабатывает текстовый ответ на вопрос анкеты."""
         user_id = message.author.id
         q_index = self._questionnaire_state.get(user_id)
 
@@ -691,27 +986,20 @@ class Verification(commands.Cog):
             return
 
         answer = message.content.strip()
-        question_data = RECRUITMENT_QUESTIONS[q_index]
 
         # Пропуск вопроса
         if answer.lower() in ['-', 'пропустить', 'skip', '']:
             answer = 'Не указано'
 
-        # Сохраняем ответ во временное хранилище
-        if user_id not in self._questionnaire_answers:
-            self._questionnaire_answers[user_id] = {}
+        self._save_answer(user_id, q_index, answer)
 
-        self._questionnaire_answers[user_id][question_data['key']] = answer
+        # Удаляем сообщение с ответом из ЛС, чтобы не засорять переписку
+        try:
+            await message.delete()
+        except discord.HTTPException:
+            pass
 
-        # Переходим к следующему вопросу
-        next_index = q_index + 1
-
-        if next_index >= len(RECRUITMENT_QUESTIONS):
-            # Все вопросы пройдены — завершаем анкету
-            await self._complete_questionnaire(message.author)
-        else:
-            self._questionnaire_state[user_id] = next_index
-            await self._send_current_question(message.author, message.channel)
+        await self._advance_question(message.author, message.channel)
 
     async def _complete_questionnaire(self, member):
         """Завершает анкету — сохраняет в БД и отправляет в канал рекрутинга."""
@@ -781,6 +1069,17 @@ class Verification(commands.Cog):
                 ),
                 color=discord.Color.green()
             )
+            summary_fields = [
+                ('name', '👋 Имя'),
+                ('activity', '🕒 Активность'),
+                ('favorite_activities', '⚔️ Любимые активности'),
+                ('voice_chat', '🎙️ Голосовой чат'),
+            ]
+            for key, title in summary_fields:
+                value = answers.get(key)
+                if value and value != 'Не указано':
+                    embed.add_field(name=title, value=_truncate(value, 256), inline=True)
+            embed.set_footer(text="Анкету можно посмотреть на сайте клана")
             await dm_channel.send(embed=embed)
         except Exception:
             pass
@@ -789,32 +1088,42 @@ class Verification(commands.Cog):
         await self._send_recruitment_embed(member, questionnaire_data)
 
     async def _send_recruitment_embed(self, member, data):
-        """Отправляет заполненную анкету в канал рекрутинга."""
+        """Отправляет заполненную анкету в канал рекрутинга по категориям."""
         channel = self.bot.get_channel(RECRUITMENT_CHANNEL_ID)
         if not channel:
             logger.error(f"[Questionnaire] Канал рекрутинга {RECRUITMENT_CHANNEL_ID} не найден!")
             return
 
-        embed = discord.Embed(
-            title="📋 АНКЕТА РЕКРУТА",
-            description=f"Новая анкета от {member.mention}",
-            color=discord.Color.purple(),
-            timestamp=datetime.now()
-        )
+        embeds = []
+        for category, meta in QUESTIONNAIRE_CATEGORIES.items():
+            questions = [
+                q for q in RECRUITMENT_QUESTIONS
+                if q.get('category') == category
+            ]
+            if not questions:
+                continue
 
-        embed.add_field(name="1️⃣ Имя", value=data.get('name', 'Не указано'), inline=False)
-        embed.add_field(name="2️⃣ Возраст", value=data.get('age', 'Не указано'), inline=False)
-        embed.add_field(name="3️⃣ Интерес к подразделениям",
-                        value=data.get('subdivision_interest', 'Не указано'), inline=False)
-        embed.add_field(name="4️⃣ Ожидания от клана",
-                        value=data.get('expectations', 'Не указано'), inline=False)
-        embed.add_field(name="5️⃣ Что может дать клану",
-                        value=data.get('contribution', 'Не указано'), inline=False)
-
-        embed.set_footer(text=f"ID: {member.id} | Заполнено: {data.get('filled_at', 'N/A')}")
+            embed = discord.Embed(
+                title=f"📋 АНКЕТА РЕКРУТА — {meta['icon']} {meta['title']}",
+                description=f"Новая анкета от {member.mention}",
+                color=QUESTION_CATEGORY_COLORS.get(category, discord.Color.purple()),
+                timestamp=datetime.now()
+            )
+            for question in questions:
+                value = data.get(question['key'], 'Не указано')
+                embed.add_field(
+                    name=f"{question['icon']} {question['label']}",
+                    value=_truncate(value, 1024),
+                    inline=False,
+                )
+            embed.set_footer(
+                text=f"ID: {member.id} | Заполнено: {data.get('filled_at', 'N/A')}"
+            )
+            embeds.append(embed)
 
         try:
-            await channel.send(embed=embed)
+            for embed in embeds:
+                await channel.send(embed=embed)
             logger.debug(f"[Questionnaire] Анкета {member.id} отправлена в канал рекрутинга")
         except Exception as e:
             logger.error(f"[Questionnaire] Ошибка отправки анкеты: {e}")
@@ -853,20 +1162,7 @@ class Verification(commands.Cog):
 
             try:
                 dm_channel = await member.create_dm()
-                welcome_embed = discord.Embed(
-                    title="📋 Анкета рекрута",
-                    description=(
-                        f"Привет, **{member.display_name}**! 🎉\n\n"
-                        f"Добро пожаловать в **Arasaka Plaza**!\n"
-                        f"Пожалуйста, заполни короткую анкету — это поможет нам лучше тебя узнать.\n\n"
-                        f"⚠️ **Важно:** Пиши адекватно и по делу. Данные анкеты проверяются администрацией!\n\n"
-                        f"Всего **{len(RECRUITMENT_QUESTIONS)}** вопросов. "
-                        f"Отвечай на каждый по очереди.\n"
-                        f"_Чтобы пропустить вопрос — напиши «-» или «пропустить»._"
-                    ),
-                    color=discord.Color.blurple()
-                )
-                await dm_channel.send(embed=welcome_embed)
+                await dm_channel.send(embed=_build_welcome_embed(member))
 
                 # Начинаем анкету
                 self._questionnaire_state[user_id] = 0

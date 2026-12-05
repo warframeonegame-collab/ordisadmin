@@ -35,6 +35,10 @@ bot_errors_manager = BotErrorsManager()
 # Импортируем Database для сохранения site_roles
 from utils.database import Database
 
+# Единое описание анкеты (используется ботом и сайтом)
+from utils.questionnaire import (RECRUITMENT_QUESTIONS, QUESTIONNAIRE_CATEGORIES,
+                                  QUESTIONNAIRE_SEARCH_KEYS)
+
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 
@@ -2271,6 +2275,10 @@ def api_questionnaires():
             continue
 
         nickname = (user_by_id.get(uid) or {}).get('nickname') or data.get('nickname') or ''
+        index_item = user_by_id.get(uid) or {}
+        avatar = str(index_item.get('avatar') or data.get('avatar') or '0')
+        level = _safe_int(index_item.get('level'), _safe_int(data.get('level'), 1)) or 1
+
         q = data.get('questionnaire')
         if q and isinstance(q, dict):
             # Копируем анкету, добавляем ник и ID
@@ -2279,6 +2287,8 @@ def api_questionnaires():
                 q_copy[k] = str(v) if v is not None else ''
             q_copy['nickname'] = nickname or ''
             q_copy['user_id'] = uid
+            q_copy['avatar'] = avatar
+            q_copy['level'] = level
             questionnaires.append(q_copy)
         elif q and isinstance(q, str):
             # На случай если анкета — строка JSON
@@ -2286,6 +2296,8 @@ def api_questionnaires():
                 q_parsed = json.loads(q)
                 q_parsed['nickname'] = nickname or ''
                 q_parsed['user_id'] = uid
+                q_parsed['avatar'] = avatar
+                q_parsed['level'] = level
                 questionnaires.append(q_parsed)
             except Exception:
                 pass
@@ -2294,28 +2306,52 @@ def api_questionnaires():
     if search:
         filtered = []
         for item in questionnaires:
-            haystack = ' '.join(str(item.get(key, '')) for key in (
-                'nickname', 'user_id', 'name', 'username', 'age',
-                'subdivision_interest', 'expectations', 'contribution',
-            )).lower()
+            haystack = ' '.join(
+                str(item.get(key, '')) for key in QUESTIONNAIRE_SEARCH_KEYS
+            ).lower()
             if search in haystack:
                 filtered.append(item)
         questionnaires = filtered
-    
+
     # Сортируем по дате заполнения (новые сверху)
     questionnaires.sort(key=lambda x: x.get('filled_at', ''), reverse=True)
-    
+
+    # Сколько анкет заполнено за последние 7 дней (для статистики на сайте)
+    now = datetime.now()
+    new_total = 0
+    for item in questionnaires:
+        try:
+            filled = datetime.strptime(str(item.get('filled_at', ''))[:10], '%d.%m.%Y')
+        except Exception:
+            continue
+        if 0 <= (now - filled).days < 7:
+            new_total += 1
+
     total = len(questionnaires)
     total_pages = max(1, (total + per_page - 1) // per_page)
     start = (page - 1) * per_page
     end = start + per_page
-    
+
     return jsonify({
         'questionnaires': questionnaires[start:end],
         'page': page,
         'per_page': per_page,
         'total': total,
         'total_pages': total_pages,
+        'new_total': new_total,
+        'fields': [
+            {
+                'key': q['key'],
+                'label': q['label'],
+                'icon': q['icon'],
+                'category': q.get('category', 'clan'),
+                'type': q.get('type', 'text'),
+                'display': q.get('display', 'text'),
+                'primary': bool(q.get('primary')),
+            }
+            for q in RECRUITMENT_QUESTIONS
+        ],
+        'categories': QUESTIONNAIRE_CATEGORIES,
     })
 
 @app.route('/api/leaderboard')
