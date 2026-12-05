@@ -3,6 +3,7 @@ import sys
 import json
 import logging
 import re
+import time
 import requests
 import secrets
 from datetime import datetime, timedelta
@@ -179,6 +180,7 @@ def save_database(data):
         if uid.startswith('_'):
             continue
         db.update_user(uid, **{k: v for k, v in user_data.items() if k != 'user_id'})
+    _invalidate_user_index()
 
 def get_user_role(user_id):
     """Возвращает роль пользователя на сайте (читает из PostgreSQL / config)"""
@@ -285,6 +287,183 @@ def fetch_discord_members_with_avatars():
     except Exception as e:
         logging.warning(f"Не удалось получить участников Discord: {e}")
     return result
+
+# ==================== USER SEARCH INDEX ====================
+
+# Единый индекс пользователей для поиска по никнейму.
+# Источники (по приоритету): presence_cache.nickname -> users.nickname -> Discord.
+# Кэш на 30 секунд, чтобы автодополнение не дёргало Discord на каждую букву.
+_USER_INDEX_TTL = 30.0
+_user_index_cache = {'ts': 0.0, 'items': [], 'by_id': {}}
+
+
+def _invalidate_user_index():
+    """Сбрасывает кэш поиска пользователей после изменения данных."""
+    _user_index_cache['ts'] = 0.0
+    _user_index_cache['items'] = []
+    _user_index_cache['by_id'] = {}
+
+
+def _safe_int(value, default=0):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _build_user_index(force=False):
+    """Собирает единый список пользователей для поиска.
+
+    Возвращает (items, by_id). В items попадают все известные ID:
+    из PostgreSQL users, presence_cache и Discord. Это позволяет находить
+    участников даже там, где users.nickname пустой.
+    """
+    now = time.time()
+    if (not force and _user_index_cache['items']
+            and now - _user_index_cache['ts'] < _USER_INDEX_TTL):
+        return _user_index_cache['items'], _user_index_cache['by_id']
+
+    db = {}
+    presence = {}
+    discord = {}
+
+    try:
+        db = load_database()
+    except Exception as e:
+        logging.warning(f"Поиск пользователей: не удалось загрузить users: {e}")
+
+    try:
+        presence = get_db().get_presence_cache() or {}
+    except Exception as e:
+        logging.warning(f"Поиск пользователей: не удалось загрузить presence_cache: {e}")
+
+    try:
+        discord = fetch_discord_members_with_avatars() or {}
+    except Exception as e:
+        logging.warning(f"Поиск пользователей: не удалось загрузить участников Discord: {e}")
+
+    ids = set(db.keys()) | set(presence.keys()) | set(discord.keys())
+    items = []
+    for uid in ids:
+        uid = str(uid)
+        if not uid.isdigit():
+            continue
+
+        user_data = db.get(uid) or {}
+        presence_data = presence.get(uid) or {}
+        discord_data = discord.get(uid) or {}
+
+        presence_nick = str(presence_data.get('nickname') or '').strip()
+        db_nick = str(user_data.get('nickname') or '').strip()
+        discord_nick = str(discord_data.get('nickname') or '').strip()
+
+        if presence_nick:
+            nickname, source = presence_nick, 'presence'
+        elif db_nick:
+            nickname, source = db_nick, 'database'
+        elif discord_nick:
+            nickname, source = discord_nick, 'discord'
+        else:
+            nickname, source = '', 'id'
+
+        avatar = str(discord_data.get('avatar') or user_data.get('avatar') or '0')
+        items.append({
+            'id': uid,
+            'nickname': nickname or uid,
+            'level': _safe_int(user_data.get('level'), 1) or 1,
+            'in_db': bool(user_data),
+            'source': source,
+            'avatar': avatar,
+        })
+
+    items.sort(key=lambda item: (item['nickname'].casefold(), item['id']))
+    by_id = {item['id']: item for item in items}
+
+    _user_index_cache['ts'] = now
+    _user_index_cache['items'] = items
+    _user_index_cache['by_id'] = by_id
+    return items, by_id
+
+
+def _user_match_rank(item, query):
+    """Ранжирование совпадений: точный ID/ник, затем начало ника, затем вхождение."""
+    q = query.casefold()
+    nickname = str(item.get('nickname') or '').casefold()
+    if item.get('id') == query:
+        return 0
+    if nickname == q:
+        return 1
+    if nickname.startswith(q):
+        return 2
+    if q in nickname:
+        return 3
+    return 99
+
+
+def _search_users(query, limit=12, only_db=False):
+    """Ищет пользователей по нику или ID. Возвращает список записей индекса."""
+    query = str(query or '').strip()
+    if not query:
+        return []
+
+    items, _ = _build_user_index()
+    matches = []
+    for item in items:
+        if only_db and not item.get('in_db'):
+            continue
+        rank = _user_match_rank(item, query)
+        if rank < 99:
+            matches.append((rank, len(str(item.get('nickname') or '')), item))
+
+    matches.sort(key=lambda row: (row[0], row[1], str(row[2].get('nickname') or '').casefold(), row[2]['id']))
+    result = [row[2] for row in matches]
+    return result[:limit] if limit else result
+
+
+def _normalize_user_ref(raw):
+    """Убирает упоминание Discord (<@id>/<@!id>) и пробелы по краям."""
+    text = str(raw or '').strip()
+    match = re.fullmatch(r'<@!?(\d+)>', text)
+    if match:
+        return match.group(1)
+    return text
+
+
+def resolve_user_ref(raw, only_db=False):
+    """Преобразует никнейм/ID/упоминание в Discord ID.
+
+    Возвращает (user_id, error, item). При неоднозначности возвращает ошибку
+    со списком подходящих вариантов.
+    """
+    text = _normalize_user_ref(raw)
+    if not text:
+        return None, 'Укажите никнейм или Discord ID', None
+
+    if text.isdigit() and len(text) <= 20:
+        _, by_id = _build_user_index()
+        item = by_id.get(text)
+        if item and only_db and not item.get('in_db'):
+            return None, f'Пользователь {text} ещё не добавлен в базу сайта', None
+        return text, None, item
+
+    matches = _search_users(text, limit=50, only_db=only_db)
+    if not matches:
+        return None, f'Пользователь «{text}» не найден', None
+
+    exact = [item for item in matches
+             if str(item.get('nickname') or '').casefold() == text.casefold()]
+    if len(exact) == 1:
+        return exact[0]['id'], None, exact[0]
+    if len(exact) > 1:
+        variants = ', '.join(f"{item['nickname']} ({item['id']})" for item in exact[:5])
+        return None, f'Найдено несколько пользователей с ником «{text}»: {variants}. Выберите подсказку или укажите ID.', None
+
+    if len(matches) == 1:
+        return matches[0]['id'], None, matches[0]
+
+    variants = ', '.join(f"{item['nickname']} ({item['id']})" for item in matches[:5])
+    return None, f'Найдено несколько пользователей по запросу «{text}»: {variants}. Уточните ник или укажите ID.', None
+
 
 def fetch_discord_channels():
     """Получает список каналов Discord и возвращает словарь {id: name}"""
@@ -448,17 +627,21 @@ def members():
     sort_by = request.args.get('sort', 'level')
     order = request.args.get('order', 'desc')
     
-    # Получаем никнеймы и аватарки из Discord
-    discord_data = fetch_discord_members_with_avatars()
-    
+    # Единый индекс: presence_cache -> users -> Discord
+    try:
+        _, user_by_id = _build_user_index()
+    except Exception:
+        user_by_id = {}
+
     members_list = []
     for uid, data in db.items():
-        if search and search.lower() not in data.get('nickname', '').lower() and search not in uid:
+        index_item = user_by_id.get(uid) or {}
+        # Используем ник из presence_cache / Discord, если в database его нет
+        nickname = index_item.get('nickname') or data.get('nickname') or ''
+        if search and search.lower() not in nickname.lower() and search not in uid:
             continue
-        # Используем ник из Discord если в database его нет
-        nickname = data.get('nickname') or discord_data.get(uid, {}).get('nickname', '')
         # Получаем аватарку из Discord API или из БД
-        avatar_hash = discord_data.get(uid, {}).get('avatar') or data.get('avatar') or '0'
+        avatar_hash = index_item.get('avatar') or data.get('avatar') or '0'
         avatar_url = f'https://cdn.discordapp.com/avatars/{uid}/{avatar_hash}.png?size=64' if avatar_hash != '0' else f'https://cdn.discordapp.com/embed/avatars/0.png'
         members_list.append({
             'id': uid,
@@ -496,11 +679,14 @@ def member_detail(user_id):
     if not has_permission(session['user_id'], 'members_view_all') and str(session['user_id']) != str(user_id):
         abort(403)
     
-    # Получаем ник и аватарку из Discord если их нет в базе
-    discord_data = fetch_discord_members_with_avatars()
-    discord_info = discord_data.get(str(user_id), {})
-    nickname = user_data.get('nickname') or discord_info.get('nickname', '')
-    avatar = user_data.get('avatar') or discord_info.get('avatar', '0')
+    # Получаем ник и аватарку из единого индекса (presence_cache -> users -> Discord)
+    try:
+        _, user_by_id = _build_user_index()
+        index_item = user_by_id.get(str(user_id), {})
+    except Exception:
+        index_item = {}
+    nickname = index_item.get('nickname') or user_data.get('nickname') or ''
+    avatar = index_item.get('avatar') or user_data.get('avatar') or '0'
     user_data['nickname'] = nickname
     user_data['avatar'] = avatar
     
@@ -686,9 +872,19 @@ def roles_page():
     site_roles_data = db.get_site_roles()
     # Фильтруем: оставляем только записи, где значение — строка (роль)
     filtered_roles = {k: v for k, v in site_roles_data.items() if isinstance(v, str)}
+
+    # Ники для отображения рядом с ID (presence_cache -> users -> Discord)
+    user_nicknames = {}
+    try:
+        user_index, _ = _build_user_index()
+        user_nicknames = {item['id']: item['nickname'] for item in user_index}
+    except Exception as e:
+        logging.warning(f"Не удалось загрузить ники для страницы ролей: {e}")
+
     return render_template('roles.html', role=session.get('role', 'user'), 
                          site_roles=filtered_roles, role_names=config.ROLE_NAMES,
-                         role_permissions=config.ROLE_PERMISSIONS)
+                         role_permissions=config.ROLE_PERMISSIONS,
+                         user_nicknames=user_nicknames)
 
 @app.route('/settings')
 @login_required
@@ -1154,17 +1350,37 @@ def api_rules_sections_delete(section_id):
 @permission_required('members_view_all')
 def api_members():
     db = load_database()
-    
-    # Получаем информацию о пользователях из Discord
-    discord_nicks = fetch_discord_members()
-    
-    # Обновляем никнеймы в базе
-    for uid in db:
-        if uid in discord_nicks:
-            if not db[uid].get('nickname'):
-                db[uid]['nickname'] = discord_nicks[uid]
-    
+
+    # Ники: presence_cache -> users -> Discord
+    try:
+        _, user_by_id = _build_user_index()
+    except Exception:
+        user_by_id = {}
+
+    for uid, user_data in db.items():
+        index_item = user_by_id.get(uid) or {}
+        if index_item.get('nickname'):
+            user_data['nickname'] = index_item['nickname']
+
     return jsonify(db)
+
+@app.route('/api/users/search')
+@login_required
+def api_users_search():
+    """Автодополнение пользователей по никнейму или ID.
+
+    Источник: presence_cache.nickname -> users.nickname -> Discord.
+    Параметр only_db=1 ограничивает выдачу пользователями из базы сайта.
+    """
+    query = request.args.get('q', '').strip()
+    limit = max(1, min(request.args.get('limit', 12, type=int), 50))
+    only_db = request.args.get('only_db', '').lower() in ('1', 'true', 'yes')
+
+    if not query:
+        return jsonify({'users': []})
+
+    users = _search_users(query, limit=limit, only_db=only_db)
+    return jsonify({'users': users, 'count': len(users)})
 
 @app.route('/api/members/<user_id>')
 @login_required
@@ -1345,13 +1561,17 @@ def api_bot_status():
 @login_required
 @permission_required('roles_manage')
 def api_roles_update():
-    data = request.json
-    user_id = data.get('user_id')
+    data = request.json or {}
+    raw_user = data.get('user_id') or data.get('nickname')
     new_role = data.get('role')
-    
-    if not user_id or new_role not in config.ROLE_NAMES:
-        return jsonify({'error': 'Invalid data'}), 400
-    
+
+    if not raw_user or new_role not in config.ROLE_NAMES:
+        return jsonify({'error': 'Укажите пользователя и роль'}), 400
+
+    user_id, resolve_error, resolved_user = resolve_user_ref(raw_user)
+    if resolve_error:
+        return jsonify({'error': resolve_error}), 400
+
     # Только founder может менять роли на founder/cofounder
     if session.get('role') != 'founder' and new_role in ('founder', 'cofounder'):
         return jsonify({'error': 'Insufficient permissions'}), 403
@@ -1497,23 +1717,28 @@ def api_roles_create():
 @app.route('/api/members/add', methods=['POST'])
 @login_required
 def api_member_add():
-    """Ручное добавление пользователя по Discord ID (только founder/cofounder)"""
+    """Ручное добавление пользователя по нику или Discord ID (только founder/cofounder)."""
     user_role = session.get('role', 'user')
     if user_role not in ('founder', 'cofounder'):
         return jsonify({'error': 'Insufficient permissions'}), 403
-    
-    data = request.json
-    user_id = str(data.get('user_id', '')).strip()
-    
-    if not user_id or not user_id.isdigit():
-        return jsonify({'error': 'Введите корректный Discord ID (только цифры)'}), 400
-    
+
+    data = request.json or {}
+    raw_user = data.get('user_id') or data.get('nickname') or data.get('query')
+
+    user_id, resolve_error, resolved_user = resolve_user_ref(raw_user)
+    if resolve_error:
+        return jsonify({'error': resolve_error}), 400
+    if not user_id.isdigit():
+        return jsonify({'error': 'Введите корректный никнейм или Discord ID'}), 400
+
     db = load_database()
     if user_id in db:
         return jsonify({'error': 'Пользователь уже есть в базе данных'}), 400
-    
+
     # Пытаемся получить информацию из Discord
-    nickname = ''
+    nickname = (resolved_user or {}).get('nickname', '')
+    if nickname == user_id:
+        nickname = ''
     try:
         headers = {'Authorization': f'Bot {config.DISCORD_BOT_TOKEN}'}
         resp = requests.get(
@@ -1523,12 +1748,11 @@ def api_member_add():
         )
         if resp.status_code == 200:
             member_data = resp.json()
-            nickname = member_data.get('nick') or member_data.get('user', {}).get('username', '')
+            nickname = member_data.get('nick') or member_data.get('user', {}).get('username', '') or nickname
     except Exception as e:
         logging.warning(f"Не удалось получить данные участника {user_id} из Discord: {e}")
     
     # Создаём запись в БД
-    from datetime import datetime
     new_user = {
         'nickname': nickname,
         'level': 1,
@@ -1539,9 +1763,12 @@ def api_member_add():
         'banned': False,
         'joined_at': datetime.now().strftime('%d.%m.%Y'),
     }
-    
-    db[user_id] = new_user
-    save_database(db)
+
+    db_instance = get_db()
+    # get_user создаёт запись с дефолтами, если её ещё нет
+    db_instance.get_user(user_id, joined_at=new_user['joined_at'])
+    db_instance.update_user(user_id, **new_user)
+    _invalidate_user_index()
     
     # Логируем
     logs_manager.log_site_action(
@@ -1668,6 +1895,46 @@ def parse_discord_ids(raw_ids):
         return [], 'Укажите хотя бы один Discord ID'
     return ids, None
 
+
+def resolve_user_refs(raw_ids):
+    """Разбирает список ID/упоминаний/никнеймов и возвращает (ids, error).
+
+    Сначала пытается разобрать строку как список ID (старый формат).
+    Если встречаются ники, каждый элемент резолвится через единый поиск.
+    """
+    if isinstance(raw_ids, list):
+        parts = [str(part).strip() for part in raw_ids if str(part).strip()]
+    else:
+        text = str(raw_ids or '').strip()
+        if not text:
+            return [], 'Укажите хотя бы одного пользователя'
+        # Старый формат: ID через пробел/запятую/точку с запятой.
+        ids, error = parse_discord_ids(text)
+        if error is None:
+            return ids, None
+        # Формат с никами: по одному в строке или через запятую.
+        parts = [part.strip() for part in re.split(r'[\n,;]+', text) if part.strip()]
+
+    if not parts:
+        return [], 'Укажите хотя бы одного пользователя'
+
+    ids = []
+    seen = set()
+    for part in parts:
+        user_id, resolve_error, _ = resolve_user_ref(part)
+        if resolve_error:
+            return [], resolve_error
+        if user_id in seen:
+            continue
+        seen.add(user_id)
+        ids.append(user_id)
+        if len(ids) > 100:
+            return [], 'Можно указать не более 100 пользователей'
+
+    if not ids:
+        return [], 'Укажите хотя бы одного пользователя'
+    return ids, None
+
 @app.route('/api/moderation/discord', methods=['POST'])
 @login_required
 @permission_required('members_kick_ban')
@@ -1678,7 +1945,7 @@ def api_discord_moderation():
     if action not in ('kick', 'ban'):
         return jsonify({'error': 'Действие должно быть kick или ban'}), 400
 
-    ids, error = parse_discord_ids(data.get('user_ids'))
+    ids, error = resolve_user_refs(data.get('user_ids'))
     if error:
         return jsonify({'error': error}), 400
 
@@ -1725,7 +1992,14 @@ def api_logs():
     user_filter = request.args.get('user_id', '').strip()
     date_from = request.args.get('date_from', '').strip()
     date_to = request.args.get('date_to', '').strip()
-    
+
+    # Если в фильтре ник, а не ID — резолвим его, чтобы точнее отфильтровать логи.
+    # Если ник неоднозначен/не найден, оставляем строку: logs_manager ищет по author_name.
+    if user_filter and not user_filter.isdigit():
+        resolved_id, _, _ = resolve_user_ref(user_filter)
+        if resolved_id:
+            user_filter = resolved_id
+
     try:
         # Получаем логи из локального хранилища
         result = logs_manager.get_logs(
@@ -1786,20 +2060,28 @@ def api_questionnaires():
     if not has_permission(user_id, 'questionnaires_view') and not has_permission(user_id, 'logs_view'):
         return jsonify({'error': 'Forbidden'}), 403
     
-    page = request.args.get('page', 1, type=int)
+    page = max(1, request.args.get('page', 1, type=int))
     per_page = 10
-    
+    search = request.args.get('search', '').strip().lower()
+    search_user_id = request.args.get('user_id', '').strip()
+
     db = load_database()
-    discord_nicks = fetch_discord_members()
-    
+    try:
+        _, user_by_id = _build_user_index()
+    except Exception:
+        user_by_id = {}
+
     questionnaires = []
     for uid, data in list(db.items()):
         # Пропускаем системные ключи (начинаются с _)
         if uid.startswith('_'):
             continue
+        if search_user_id and uid != search_user_id:
+            continue
+
+        nickname = (user_by_id.get(uid) or {}).get('nickname') or data.get('nickname') or ''
         q = data.get('questionnaire')
         if q and isinstance(q, dict):
-            nickname = data.get('nickname') or discord_nicks.get(uid, '')
             # Копируем анкету, добавляем ник и ID
             q_copy = {}
             for k, v in q.items():
@@ -1811,12 +2093,23 @@ def api_questionnaires():
             # На случай если анкета — строка JSON
             try:
                 q_parsed = json.loads(q)
-                nickname = data.get('nickname') or discord_nicks.get(uid, '')
                 q_parsed['nickname'] = nickname or ''
                 q_parsed['user_id'] = uid
                 questionnaires.append(q_parsed)
-            except:
+            except Exception:
                 pass
+
+    # Поиск по нику/ID и полям анкеты — по всей выборке, а не только по странице
+    if search:
+        filtered = []
+        for item in questionnaires:
+            haystack = ' '.join(str(item.get(key, '')) for key in (
+                'nickname', 'user_id', 'name', 'username', 'age',
+                'subdivision_interest', 'expectations', 'contribution',
+            )).lower()
+            if search in haystack:
+                filtered.append(item)
+        questionnaires = filtered
     
     # Сортируем по дате заполнения (новые сверху)
     questionnaires.sort(key=lambda x: x.get('filled_at', ''), reverse=True)
@@ -1839,13 +2132,16 @@ def api_questionnaires():
 def api_leaderboard():
     """Возвращает таблицу лидеров для отображения на сайте"""
     db = load_database()
-    discord_data = fetch_discord_members_with_avatars()
+    try:
+        _, user_by_id = _build_user_index()
+    except Exception:
+        user_by_id = {}
 
     users = []
     for uid, data in db.items():
-        info = discord_data.get(uid, {})
-        nickname = data.get('nickname') or info.get('nickname') or 'Неизвестно'
-        avatar = data.get('avatar') or info.get('avatar') or '0'
+        info = user_by_id.get(uid) or {}
+        nickname = info.get('nickname') or data.get('nickname') or 'Неизвестно'
+        avatar = info.get('avatar') or data.get('avatar') or '0'
         users.append({
             'id': uid,
             'nickname': nickname,
@@ -2023,22 +2319,16 @@ def api_search():
     
     results = []
     
-    # Поиск по участникам
+    # Поиск по участникам (presence_cache -> users -> Discord)
     try:
-        db = load_database()
-        discord_nicks = fetch_discord_members()
-        
-        for uid, data in db.items():
-            if uid.startswith('_'):
-                continue
-            nickname = data.get('nickname') or discord_nicks.get(uid, '')
-            if query in nickname.lower() or query in uid:
-                results.append({
-                    'type': 'member',
-                    'title': nickname or uid,
-                    'subtitle': f'Уровень {data.get("level", 1)} • {uid}',
-                    'url': f'/member/{uid}'
-                })
+        for item in _search_users(query, limit=10, only_db=True):
+            uid = item['id']
+            results.append({
+                'type': 'member',
+                'title': item.get('nickname') or uid,
+                'subtitle': f'Уровень {item.get("level", 1)} • {uid}',
+                'url': f'/member/{uid}'
+            })
     except Exception:
         pass
     

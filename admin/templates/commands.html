@@ -70,9 +70,8 @@
                     <!-- Выбор пользователя -->
                     <div id="user-section" class="mb-3" style="display:none;">
                         <label class="form-label">Пользователь</label>
-                        <select class="form-select" id="cmd-member">
-                            <option value="">Выберите участника...</option>
-                        </select>
+                        <input type="text" class="form-control" id="cmd-member" placeholder="Начните вводить никнейм или Discord ID..." autocomplete="off">
+                        <div class="form-text">Выберите участника из подсказок, чтобы подставить его ID.</div>
                     </div>
                     
                     <!-- Динамические переменные -->
@@ -112,25 +111,31 @@
 <script>
 let currentCmd = null;
 
-// Загрузка участников
-async function loadMembers() {
-    try {
-        const resp = await fetch('/api/members');
-        const data = await resp.json();
-        const select = document.getElementById('cmd-member');
-        // Очищаем кроме первого option
-        while (select.options.length > 1) {
-            select.remove(1);
-        }
-        for (const [id, user] of Object.entries(data)) {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = `${user.nickname || id} (${id})`;
-            select.appendChild(opt);
-        }
-    } catch (e) {
-        console.error('Failed to load members:', e);
+initUserPicker(document.getElementById('cmd-member'));
+
+async function resolveUserInput(input) {
+    if (!input) return '';
+    const selected = getUserPickerId(input);
+    if (selected) return selected;
+    const value = (input.value || '').trim();
+    if (!value) return '';
+    if (/^\d{5,20}$/.test(value)) return value;
+
+    const resp = await fetch(`/api/users/search?q=${encodeURIComponent(value)}&limit=10`);
+    const data = await resp.json();
+    const users = data.users || [];
+    const exact = users.filter(u => (u.nickname || '').toLowerCase() === value.toLowerCase());
+    if (exact.length === 1) {
+        input.dataset.userId = exact[0].id;
+        input.value = exact[0].nickname || exact[0].id;
+        return exact[0].id;
     }
+    if (users.length === 1) {
+        input.dataset.userId = users[0].id;
+        input.value = users[0].nickname || users[0].id;
+        return users[0].id;
+    }
+    return '';
 }
 
 // Выбор команды
@@ -155,15 +160,21 @@ document.querySelectorAll('.cmd-btn').forEach(btn => {
         
         if (cmdData.variables && cmdData.variables.length > 0) {
             for (const v of cmdData.variables) {
-                if (v.type === 'user') {
-                    // Пользователь уже есть в секции user
+                if (v.type === 'user' && cmdData.requires_user) {
+                    // Пользователь уже есть в основной секции user
                     continue;
                 }
                 
                 const div = document.createElement('div');
                 div.className = 'mb-3';
                 
-                if (v.type === 'select') {
+                if (v.type === 'user') {
+                    div.innerHTML = `
+                        <label class="form-label">${v.label} ${v.required ? '*' : ''}</label>
+                        <input type="text" class="form-control var-input" data-var="${v.name}" data-user-picker="1"
+                               placeholder="Начните вводить никнейм или ID..." autocomplete="off">
+                    `;
+                } else if (v.type === 'select') {
                     div.innerHTML = `
                         <label class="form-label">${v.label} ${v.required ? '*' : ''}</label>
                         <select class="form-select var-input" data-var="${v.name}">
@@ -190,7 +201,10 @@ document.querySelectorAll('.cmd-btn').forEach(btn => {
                 varsSection.appendChild(div);
             }
         }
-        
+
+        // Автодополнение для необязательных пользовательских переменных
+        varsSection.querySelectorAll('[data-user-picker]').forEach(input => initUserPicker(input));
+
         updateFullCommand();
     });
 });
@@ -203,7 +217,8 @@ function updateFullCommand() {
     
     // Пользователь
     if (currentCmd.requires_user) {
-        const member = document.getElementById('cmd-member').value;
+        const memberInput = document.getElementById('cmd-member');
+        const member = getUserPickerId(memberInput);
         if (member) cmd += ` <@${member}>`;
     }
     
@@ -213,8 +228,9 @@ function updateFullCommand() {
             if (v.type === 'user') {
                 // Берём из секции пользователя если команда не requires_user
                 if (!currentCmd.requires_user) {
-                    const userSelect = document.querySelector(`[data-var="${v.name}"]`);
-                    if (userSelect && userSelect.value) cmd += ` <@${userSelect.value}>`;
+                    const userInput = document.querySelector(`[data-var="${v.name}"]`);
+                    const userId = getUserPickerId(userInput);
+                    if (userId) cmd += ` <@${userId}>`;
                 }
             } else {
                 const input = document.querySelector(`[data-var="${v.name}"]`);
@@ -236,6 +252,7 @@ function updateFullCommand() {
 
 // Слушатели событий
 document.getElementById('cmd-member')?.addEventListener('change', updateFullCommand);
+document.getElementById('cmd-member')?.addEventListener('input', updateFullCommand);
 document.getElementById('cmd-channel')?.addEventListener('change', updateFullCommand);
 
 // Слушатели для динамических переменных
@@ -260,14 +277,41 @@ function copyCommand() {
 
 // Выполнение команды
 async function executeCommand() {
+    // Если пользователь ввёл ник вручную без выбора подсказки — попробуем резолвить.
+    if (currentCmd && currentCmd.requires_user) {
+        const memberInput = document.getElementById('cmd-member');
+        if (!getUserPickerId(memberInput) && memberInput.value.trim()) {
+            await resolveUserInput(memberInput);
+            updateFullCommand();
+        }
+    }
+    if (currentCmd && currentCmd.variables) {
+        for (const v of currentCmd.variables) {
+            if (v.type === 'user' && !currentCmd.requires_user) {
+                const userInput = document.querySelector(`[data-var="${v.name}"]`);
+                if (userInput && !getUserPickerId(userInput) && userInput.value.trim()) {
+                    await resolveUserInput(userInput);
+                    updateFullCommand();
+                }
+            }
+        }
+    }
+
     const cmd = document.getElementById('cmd-full').value;
     const channelSelect = document.getElementById('cmd-channel');
     const channelId = channelSelect ? channelSelect.value : '';
     
     // Проверяем обязательные поля только для команд с requires_user
-    if (currentCmd && currentCmd.requires_user && (!cmd || cmd === `.${currentCmd.name}`)) {
-        alert('Заполните обязательные поля!');
-        return;
+    if (currentCmd && currentCmd.requires_user) {
+        const selectedUser = getUserPickerId(document.getElementById('cmd-member'));
+        if (!selectedUser) {
+            alert('Выберите участника из подсказок или укажите точный Discord ID.');
+            return;
+        }
+        if (!cmd || cmd === `.${currentCmd.name}`) {
+            alert('Заполните обязательные поля!');
+            return;
+        }
     }
     
     if (!cmd || cmd.trim() === '') {
@@ -308,6 +352,5 @@ async function executeCommand() {
     btn.innerHTML = '<i class="fas fa-paper-plane"></i> Выполнить';
 }
 
-loadMembers();
 </script>
 {% endblock %}

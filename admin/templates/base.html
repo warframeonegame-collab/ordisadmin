@@ -242,6 +242,159 @@
 
      function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text || ''; return div.innerHTML; }
 
+     // ===== АВТОДОПОЛНЕНИЕ ПОЛЬЗОВАТЕЛЕЙ =====
+     // Единый компонент для всех страниц. Пользователь вводит ник или ID,
+     // выбирает подсказку, а в input.dataset.userId сохраняется точный Discord ID.
+     const _userPickers = new WeakMap();
+
+     function getUserPickerId(input) {
+         if (!input) return '';
+         const selected = (input.dataset.userId || '').trim();
+         if (selected) return selected;
+         const value = (input.value || '').trim();
+         return /^\d{5,20}$/.test(value) ? value : '';
+     }
+
+     function initUserPicker(input, options = {}) {
+         if (!input) return null;
+         if (_userPickers.has(input)) return _userPickers.get(input);
+
+         const opts = Object.assign({
+             limit: 12,
+             minChars: 1,
+             onlyDb: false,
+             onSelect: null,
+             hiddenInput: null,
+         }, options);
+
+         const wrapper = input.parentElement;
+         if (wrapper) {
+             const position = getComputedStyle(wrapper).position;
+             if (position === 'static') wrapper.classList.add('user-picker-wrap');
+         }
+
+         const dropdown = document.createElement('div');
+         dropdown.className = 'user-picker-dropdown';
+         dropdown.style.display = 'none';
+         (wrapper || document.body).appendChild(dropdown);
+
+         let timer = null;
+         let results = [];
+         let activeIndex = -1;
+         let requestSeq = 0;
+
+         function hide() {
+             dropdown.style.display = 'none';
+             activeIndex = -1;
+         }
+
+         function setSelected(user) {
+             input.dataset.userId = user ? String(user.id) : '';
+             if (opts.hiddenInput) {
+                 const hidden = typeof opts.hiddenInput === 'string'
+                     ? document.getElementById(opts.hiddenInput)
+                     : opts.hiddenInput;
+                 if (hidden) hidden.value = user ? String(user.id) : '';
+             }
+         }
+
+         function render(list) {
+             results = Array.isArray(list) ? list : [];
+             activeIndex = -1;
+             if (!results.length) {
+                 dropdown.innerHTML = '<div class="user-picker-empty">Ничего не найдено.<br>Можно ввести Discord ID вручную.</div>';
+                 dropdown.style.display = 'block';
+                 return;
+             }
+             dropdown.innerHTML = results.map((user, index) => {
+                 const meta = [`ID ${user.id}`, `LVL ${user.level || 1}`];
+                 if (user.in_db === false) meta.push('не в базе');
+                 const initial = String(user.nickname || '?').trim().charAt(0).toUpperCase() || '?';
+                 const badge = user.source === 'presence'
+                     ? '<span class="up-badge">активный</span>'
+                     : (user.in_db === false ? '<span class="up-badge">Discord</span>' : '');
+                 return `<button type="button" class="user-picker-item" data-index="${index}">
+                     <span class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;background:rgba(0,212,255,.12);color:var(--cyan);font-weight:700;font-size:.75rem;flex-shrink:0;">${escapeHtml(initial)}</span>
+                     <span class="flex-grow-1"><span class="up-name d-block">${escapeHtml(user.nickname || user.id)}</span><span class="up-meta">${escapeHtml(meta.join(' • '))}</span></span>
+                     ${badge}
+                 </button>`;
+             }).join('');
+             dropdown.querySelectorAll('.user-picker-item').forEach(btn => {
+                 btn.addEventListener('mousedown', event => event.preventDefault());
+                 btn.addEventListener('click', () => choose(results[Number(btn.dataset.index)]));
+             });
+             dropdown.style.display = 'block';
+         }
+
+         function choose(user) {
+             if (!user) return;
+             setSelected(user);
+             input.value = user.nickname || user.id;
+             hide();
+             input.dispatchEvent(new Event('change', {bubbles: true}));
+             if (typeof opts.onSelect === 'function') opts.onSelect(user);
+         }
+
+         function updateActive() {
+             dropdown.querySelectorAll('.user-picker-item').forEach((btn, index) => {
+                 btn.classList.toggle('active', index === activeIndex);
+             });
+             const active = dropdown.querySelector('.user-picker-item.active');
+             if (active) active.scrollIntoView({block: 'nearest'});
+         }
+
+         input.addEventListener('input', function() {
+             setSelected(null);
+             clearTimeout(timer);
+             const query = this.value.trim();
+             if (query.length < opts.minChars) { hide(); return; }
+             timer = setTimeout(async () => {
+                 const seq = ++requestSeq;
+                 try {
+                     const params = new URLSearchParams({q: query, limit: String(opts.limit)});
+                     if (opts.onlyDb) params.set('only_db', '1');
+                     const resp = await fetch(`/api/users/search?${params.toString()}`);
+                     const data = await resp.json();
+                     if (seq !== requestSeq) return;
+                     render(data.users || []);
+                 } catch (e) {
+                     hide();
+                 }
+             }, 200);
+         });
+
+         input.addEventListener('keydown', function(event) {
+             if (dropdown.style.display === 'none') return;
+             if (event.key === 'ArrowDown') {
+                 event.preventDefault();
+                 activeIndex = Math.min(activeIndex + 1, results.length - 1);
+                 updateActive();
+             } else if (event.key === 'ArrowUp') {
+                 event.preventDefault();
+                 activeIndex = Math.max(activeIndex - 1, 0);
+                 updateActive();
+             } else if (event.key === 'Enter' && activeIndex >= 0) {
+                 event.preventDefault();
+                 choose(results[activeIndex]);
+             } else if (event.key === 'Escape') {
+                 hide();
+             }
+         });
+
+         input.addEventListener('blur', function() {
+             setTimeout(hide, 150);
+         });
+
+         const controller = {
+             input,
+             clear() { setSelected(null); input.value = ''; hide(); },
+             setUser(user) { choose(user); },
+             hide,
+         };
+         _userPickers.set(input, controller);
+         return controller;
+     }
+
      (function() {
          const savedTheme = localStorage.getItem('theme') || 'dark';
          document.body.setAttribute('data-bs-theme', savedTheme);

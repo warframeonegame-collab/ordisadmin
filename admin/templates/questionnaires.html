@@ -12,15 +12,15 @@
 <div class="card mb-4">
     <div class="card-body">
         <div class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label">Поиск по имени</label>
-                <input type="text" class="form-control" id="q-search" placeholder="Имя...">
+            <div class="col-md-4">
+                <label class="form-label">Поиск по нику, ID или имени</label>
+                <input type="text" class="form-control" id="q-search" placeholder="Никнейм, Discord ID или имя..." autocomplete="off">
             </div>
             <div class="col-md-3 d-flex gap-2">
                 <button class="btn btn-primary" onclick="loadQuestionnaires(1)">
-                    <i class="fas fa-filter"></i> Загрузить
+                    <i class="fas fa-filter"></i> Найти
                 </button>
-                <button class="btn btn-outline-secondary" onclick="loadQuestionnaires(1)">
+                <button class="btn btn-outline-secondary" onclick="resetQuestionnaireSearch()">
                     <i class="fas fa-sync"></i>
                 </button>
             </div>
@@ -168,10 +168,28 @@
 <script>
 let currentPage = 1;
 
+const qSearchPicker = initUserPicker(document.getElementById('q-search'), {
+    onSelect: () => loadQuestionnaires(1)
+});
+
+function resetQuestionnaireSearch() {
+    qSearchPicker.clear();
+    loadQuestionnaires(1);
+}
+
+document.getElementById('q-search').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        loadQuestionnaires(1);
+    }
+});
+
 async function loadQuestionnaires(page) {
     currentPage = page || 1;
     const container = document.getElementById('q-container');
-    const search = document.getElementById('q-search').value.toLowerCase();
+    const searchInput = document.getElementById('q-search');
+    const search = searchInput.value.trim();
+    const searchUserId = getUserPickerId(searchInput);
     
     container.innerHTML = `
         <div class="text-center py-4">
@@ -181,21 +199,17 @@ async function loadQuestionnaires(page) {
     `;
     
     try {
-        const resp = await fetch(`/api/questionnaires?page=${currentPage}`);
+        const params = new URLSearchParams({page: String(currentPage)});
+        if (search) params.set('search', search);
+        if (searchUserId) params.set('user_id', searchUserId);
+
+        const resp = await fetch(`/api/questionnaires?${params.toString()}`);
         const data = await resp.json();
         
-        let qList = Array.isArray(data.questionnaires) ? data.questionnaires : [];
+        const qList = Array.isArray(data.questionnaires) ? data.questionnaires : [];
         const total = data.total || 0;
         const totalPages = data.total_pages || 1;
         const page = data.page || 1;
-        
-        // Фильтр по имени (клиентский)
-        if (search) {
-            qList = qList.filter(q => 
-                (q.name || '').toLowerCase().includes(search) ||
-                (q.nickname || '').toLowerCase().includes(search)
-            );
-        }
         
         // Статистика
         document.getElementById('stat-total').textContent = total;

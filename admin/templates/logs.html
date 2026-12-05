@@ -32,9 +32,8 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">Пользователь</label>
-                <select class="form-select" id="log-user">
-                    <option value="">Все пользователи</option>
-                </select>
+                <input type="text" class="form-control" id="log-user" value="{{ user_filter | default('') }}"
+                       placeholder="Никнейм или Discord ID..." autocomplete="off">
             </div>
             <div class="col-md-2">
                 <label class="form-label">Дата от</label>
@@ -144,32 +143,14 @@ function escapeHtml(value) {
     return div.innerHTML;
 }
 
-// Загрузка списка пользователей для фильтра
-async function loadUsers() {
-    try {
-        const resp = await fetch('/api/leaderboard');
-        const users = await resp.json();
-        const select = document.getElementById('log-user');
-        if (users && users.length > 0) {
-            for (const user of users) {
-                const opt = document.createElement('option');
-                opt.value = user.id;
-                opt.textContent = `${user.nickname} (${user.id})`;
-                select.appendChild(opt);
-            }
-        }
-        // Устанавливаем выбранного пользователя если передан
-        if (currentUserFilter) {
-            select.value = currentUserFilter;
-        }
-    } catch (e) {
-        console.error('Failed to load users:', e);
-    }
-}
+// Автодополнение пользователя по нику или ID
+const logUserPicker = initUserPicker(document.getElementById('log-user'), {
+    onSelect: () => loadLogs()
+});
 
 function resetFilters() {
     document.getElementById('log-type').value = 'all';
-    document.getElementById('log-user').value = '';
+    logUserPicker.clear();
     document.getElementById('log-date-from').value = '';
     document.getElementById('log-date-to').value = '';
     currentPage = 1;
@@ -190,8 +171,8 @@ function changePage(delta) {
 async function loadLogs() {
     const container = document.getElementById('logs-container');
     const logType = document.getElementById('log-type').value;
-    const userSelect = document.getElementById('log-user');
-    const userFilter = userSelect.value;
+    const userInput = document.getElementById('log-user');
+    const userFilter = getUserPickerId(userInput) || userInput.value.trim();
     const dateFrom = document.getElementById('log-date-from').value;
     const dateTo = document.getElementById('log-date-to').value;
     
@@ -371,9 +352,20 @@ document.addEventListener('DOMContentLoaded', function() {
     if (params.get('date_from')) document.getElementById('log-date-from').value = params.get('date_from');
     if (params.get('date_to')) document.getElementById('log-date-to').value = params.get('date_to');
     if (params.get('page')) currentPage = parseInt(params.get('page'));
+    if (params.get('user_id')) {
+        const input = document.getElementById('log-user');
+        input.value = params.get('user_id');
+        input.dataset.userId = /^\d{5,20}$/.test(params.get('user_id')) ? params.get('user_id') : '';
+    }
 });
 
-loadUsers();
+document.getElementById('log-user').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        loadLogs();
+    }
+});
+
 loadLogs();
 </script>
 {% endblock %}

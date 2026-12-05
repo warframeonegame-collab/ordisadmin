@@ -18,7 +18,7 @@
             <table class="table table-dark">
                 <thead>
                     <tr>
-                        <th>Discord ID</th>
+                        <th>Пользователь</th>
                         <th>Роль на сайте</th>
                         <th>Действия</th>
                     </tr>
@@ -26,7 +26,10 @@
                 <tbody>
                     {% for user_id, role in site_roles.items() %}
                     <tr>
-                        <td><code>{{ user_id }}</code></td>
+                        <td>
+                            <div class="fw-semibold">{{ user_nicknames.get(user_id, user_id) }}</div>
+                            <code class="text-muted small">{{ user_id }}</code>
+                        </td>
                         <td>
                             <span class="badge bg-{{ 'primary' if role == 'founder' else 'success' if role == 'cofounder' else 'info' if role == 'admin' else 'success' if role == 'recruiter' else 'secondary' }}">
                                 {{ role_names.get(role, role) }}
@@ -68,8 +71,8 @@
     <div class="card-body">
         <form id="addRoleForm" class="row g-3">
             <div class="col-md-5">
-                <label class="form-label">Discord ID пользователя</label>
-                <input type="text" class="form-control" name="user_id" required placeholder="Введите Discord ID...">
+                <label class="form-label">Никнейм или Discord ID</label>
+                <input type="text" class="form-control" name="user_id" id="role-user-id" required placeholder="Начните вводить никнейм или ID..." autocomplete="off">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Роль</label>
@@ -240,6 +243,8 @@
 
 {% block scripts %}
 <script>
+initUserPicker(document.getElementById('role-user-id'));
+
 async function editRole(userId, currentRole) {
     const newRole = prompt(`Изменить роль для ${userId}\nТекущая: ${currentRole}\nДоступные: user, recruiter, admin, cofounder`, currentRole);
     if (newRole && ['user', 'recruiter', 'admin', 'cofounder'].includes(newRole)) {

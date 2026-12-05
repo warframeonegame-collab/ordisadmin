@@ -56,10 +56,10 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p class="text-muted mb-3">Введите Discord ID участника.</p>
+                <p class="text-muted mb-3">Начните вводить никнейм или Discord ID — появятся подсказки.</p>
                 <div class="mb-3">
-                    <label class="form-label">Discord ID</label>
-                    <input type="text" class="form-control" id="add-member-id" placeholder="например: 436827887165898752">
+                    <label class="form-label">Никнейм или Discord ID</label>
+                    <input type="text" class="form-control" id="add-member-id" placeholder="например: Shade или 436827887165898752" autocomplete="off">
                 </div>
                 <div id="add-member-status"></div>
             </div>
@@ -84,10 +84,14 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p class="text-muted mb-3">Укажите Discord ID через запятые, пробелы или с новой строки. Можно отметить участников в таблице.</p>
+                <p class="text-muted mb-3">Найдите участников по никнейму или ID и добавьте их в список. Можно отметить участников в таблице или ввести ID вручную.</p>
+                <div class="mb-2">
+                    <label class="form-label">Найти участника</label>
+                    <input type="text" class="form-control" id="mod-user-search" placeholder="Начните вводить никнейм или ID..." autocomplete="off">
+                </div>
                 <div class="mb-3">
-                    <label class="form-label">Discord ID</label>
-                    <textarea class="form-control" id="mod-ids" rows="4" placeholder="например: 436827887165898752, 123456789012345678"></textarea>
+                    <label class="form-label">Выбранные Discord ID</label>
+                    <textarea class="form-control" id="mod-ids" rows="4" placeholder="Можно вводить ID или ники по одному в строке"></textarea>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Причина</label>
@@ -112,7 +116,7 @@
         <form method="GET" class="d-flex gap-2 align-items-center flex-wrap">
             <div class="input-group flex-grow-1" style="max-width: 320px;">
                 <span class="input-group-text"><i class="fas fa-search"></i></span>
-                <input type="text" class="form-control" name="search" value="{{ search }}" placeholder="Поиск по нику или ID...">
+                <input type="text" class="form-control" id="member-search" name="search" value="{{ search }}" placeholder="Поиск по нику или ID..." autocomplete="off">
             </div>
             <select class="form-select" name="sort" style="width: auto; min-width: 130px;">
                 <option value="level" {{ 'selected' if sort_by == 'level' }}>Уровень</option>
@@ -239,6 +243,24 @@
 // ========== КИК / БАН ИЗ DISCORD ==========
 let currentModAction = 'kick';
 
+// Автодополнение: поиск участника по нику
+initUserPicker(document.getElementById('member-search'), {
+    onSelect: () => document.getElementById('member-search').form?.submit()
+});
+initUserPicker(document.getElementById('add-member-id'));
+
+const modUserPicker = initUserPicker(document.getElementById('mod-user-search'), {
+    onSelect: (user) => {
+        const textarea = document.getElementById('mod-ids');
+        const current = textarea.value.split(/[\s,;]+/).filter(Boolean);
+        if (!current.includes(String(user.id))) {
+            textarea.value = (textarea.value.trim() ? textarea.value.trim() + '\n' : '') + user.id;
+        }
+        // Очищаем поиск, чтобы можно было сразу найти следующего
+        setTimeout(() => modUserPicker.clear(), 0);
+    }
+});
+
 function toggleAll(box) {
     document.querySelectorAll('.member-check').forEach(cb => {
         if (cb.id !== 'checkAll') cb.checked = box.checked;
@@ -260,6 +282,7 @@ function openModerationModal(action) {
     document.getElementById('mod-ids').value = selected.join('\n');
     document.getElementById('mod-reason').value = '';
     document.getElementById('mod-status').innerHTML = '';
+    modUserPicker.clear();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('moderationModal')).show();
 }
 
@@ -311,8 +334,8 @@ async function addMember() {
     const input = document.getElementById('add-member-id');
     const status = document.getElementById('add-member-status');
     const btn = document.getElementById('add-member-btn');
-    const userId = input.value.trim();
-    if (!userId) { status.innerHTML = '<div class="alert alert-danger">Введите Discord ID</div>'; return; }
+    const userId = getUserPickerId(input) || input.value.trim();
+    if (!userId) { status.innerHTML = '<div class="alert alert-danger">Введите никнейм или Discord ID</div>'; return; }
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Добавление...';
     status.innerHTML = '';
