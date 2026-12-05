@@ -267,21 +267,52 @@
              hiddenInput: null,
          }, options);
 
-         const wrapper = input.parentElement;
-         if (wrapper) {
-             const position = getComputedStyle(wrapper).position;
-             if (position === 'static') wrapper.classList.add('user-picker-wrap');
-         }
-
+         // Список рендерим прямо в body и позиционируем fixed: так его не
+         // обрезают карточки с clip-path/overflow и скроллируемые модалки.
          const dropdown = document.createElement('div');
          dropdown.className = 'user-picker-dropdown';
          dropdown.style.display = 'none';
-         (wrapper || document.body).appendChild(dropdown);
+         document.body.appendChild(dropdown);
 
          let timer = null;
          let results = [];
          let activeIndex = -1;
          let requestSeq = 0;
+
+         function positionDropdown() {
+             if (dropdown.style.display === 'none') return;
+             const rect = input.getBoundingClientRect();
+             const gap = 4, margin = 8;
+             const viewportW = window.innerWidth || document.documentElement.clientWidth;
+             const viewportH = window.innerHeight || document.documentElement.clientHeight;
+             // Поле ушло за пределы экрана — список не показываем
+             if (rect.bottom < 0 || rect.top > viewportH) { hide(); return; }
+
+             const width = Math.min(Math.max(rect.width, 320), viewportW - margin * 2);
+             const left = Math.min(Math.max(rect.left, margin), viewportW - width - margin);
+             dropdown.style.width = width + 'px';
+             dropdown.style.left = left + 'px';
+
+             const desired = Math.min(dropdown.scrollHeight || 0, 300);
+             const spaceBelow = viewportH - rect.bottom - gap - margin;
+             const spaceAbove = rect.top - gap - margin;
+             let top, maxHeight;
+             if (desired <= spaceBelow || spaceBelow >= spaceAbove) {
+                 maxHeight = Math.max(80, Math.min(300, spaceBelow));
+                 top = rect.bottom + gap;
+             } else {
+                 // Не хватает места снизу — открываем вверх
+                 maxHeight = Math.max(80, Math.min(300, spaceAbove));
+                 top = rect.top - gap - Math.min(desired, maxHeight);
+             }
+             dropdown.style.top = top + 'px';
+             dropdown.style.maxHeight = maxHeight + 'px';
+         }
+
+         function show() {
+             dropdown.style.display = 'block';
+             positionDropdown();
+         }
 
          function hide() {
              dropdown.style.display = 'none';
@@ -303,7 +334,7 @@
              activeIndex = -1;
              if (!results.length) {
                  dropdown.innerHTML = '<div class="user-picker-empty">Ничего не найдено.<br>Можно ввести Discord ID вручную.</div>';
-                 dropdown.style.display = 'block';
+                 show();
                  return;
              }
              dropdown.innerHTML = results.map((user, index) => {
@@ -328,7 +359,7 @@
                  btn.addEventListener('mousedown', event => event.preventDefault());
                  btn.addEventListener('click', () => choose(results[Number(btn.dataset.index)]));
              });
-             dropdown.style.display = 'block';
+             show();
          }
 
          function choose(user) {
@@ -397,6 +428,10 @@
          input.addEventListener('blur', function() {
              setTimeout(hide, 150);
          });
+
+         // Держим список привязанным к полю при скролле страницы/модалки и ресайзе
+         window.addEventListener('resize', positionDropdown);
+         document.addEventListener('scroll', positionDropdown, true);
 
          const controller = {
              input,
