@@ -662,6 +662,62 @@ class Database:
         with self.conn.cursor() as cur:
             cur.execute("DELETE FROM presence_cache WHERE user_id = %s", (str(user_id),))
 
+    def count_presence(self):
+        """Количество записей в presence_cache (SQL COUNT без загрузки в память)."""
+        if not self.enabled:
+            return 0
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM presence_cache")
+            return cur.fetchone()[0]
+
+    def purge_absent_members(self, valid_ids, dry_run=False):
+        """Удаляет записи пользователей, которых нет в списке участников гильдии.
+
+        valid_ids - итерируемое строковых Discord ID (все участники сервера).
+        Чистятся users, presence_cache, site_roles и sessions. Историю
+        (logs, antileak_alerts, bot_errors) метод не трогает.
+
+        Возвращает {table: количество}. При dry_run записи не удаляются,
+        а только подсчитываются.
+        """
+        if not self.enabled:
+            return {}
+        ids = [str(uid).strip() for uid in (valid_ids or []) if str(uid).strip()]
+        if not ids:
+            # Пустой список почти наверняка означает сбой получения участников.
+            return {}
+
+        targets = (
+            ('users', 'user_id::TEXT'),
+            ('presence_cache', 'user_id'),
+            ('site_roles', 'user_id'),
+            ('sessions', 'user_id'),
+        )
+        counts = {}
+        old_autocommit = self.conn.autocommit
+        if not dry_run:
+            self.conn.autocommit = False
+        try:
+            with self.conn.cursor() as cur:
+                for table, id_expr in targets:
+                    where = f"NOT ({id_expr} = ANY(%s))"
+                    if dry_run:
+                        cur.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}", (ids,))
+                        counts[table] = cur.fetchone()[0]
+                    else:
+                        cur.execute(f"DELETE FROM {table} WHERE {where}", (ids,))
+                        counts[table] = cur.rowcount
+            if not dry_run:
+                self.conn.commit()
+        except Exception:
+            if not dry_run:
+                self.conn.rollback()
+            raise
+        finally:
+            if not dry_run:
+                self.conn.autocommit = old_autocommit
+        return counts
+
     # ------------------------------------------------------------------ #
     # Ожидающие команды с сайта (было pending_commands.json)
     # ------------------------------------------------------------------ #
