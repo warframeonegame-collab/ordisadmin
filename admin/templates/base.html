@@ -307,15 +307,20 @@
                  return;
              }
              dropdown.innerHTML = results.map((user, index) => {
-                 const meta = [`ID ${user.id}`, `LVL ${user.level || 1}`];
+                 const nick = user.nickname || user.id;
+                 const meta = [`ID: ${user.id}`];
+                 if (user.level) meta.push(`LVL ${user.level}`);
                  if (user.in_db === false) meta.push('не в базе');
-                 const initial = String(user.nickname || '?').trim().charAt(0).toUpperCase() || '?';
+                 const initial = String(nick).trim().charAt(0).toUpperCase() || '?';
                  const badge = user.source === 'presence'
                      ? '<span class="up-badge">активный</span>'
                      : (user.in_db === false ? '<span class="up-badge">Discord</span>' : '');
                  return `<button type="button" class="user-picker-item" data-index="${index}">
                      <span class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;background:rgba(0,212,255,.12);color:var(--cyan);font-weight:700;font-size:.75rem;flex-shrink:0;">${escapeHtml(initial)}</span>
-                     <span class="flex-grow-1"><span class="up-name d-block">${escapeHtml(user.nickname || user.id)}</span><span class="up-meta">${escapeHtml(meta.join(' • '))}</span></span>
+                     <span class="flex-grow-1">
+                         <span class="up-name d-block">${escapeHtml(nick)} <span class="text-muted" style="font-weight:500;">(${escapeHtml(user.id)})</span></span>
+                         <span class="up-meta">${escapeHtml(meta.join(' • '))}</span>
+                     </span>
                      ${badge}
                  </button>`;
              }).join('');
@@ -378,6 +383,14 @@
                  choose(results[activeIndex]);
              } else if (event.key === 'Escape') {
                  hide();
+             }
+         });
+
+         input.addEventListener('focus', function() {
+             const query = this.value.trim();
+             if (query.length >= opts.minChars && !input.dataset.userId) {
+                 // показать подсказки снова при возврате в поле
+                 input.dispatchEvent(new Event('input', {bubbles: true}));
              }
          });
 
