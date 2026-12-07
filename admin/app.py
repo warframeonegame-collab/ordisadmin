@@ -2313,8 +2313,18 @@ def api_questionnaires():
                 filtered.append(item)
         questionnaires = filtered
 
-    # Сортируем по дате заполнения (новые сверху)
-    questionnaires.sort(key=lambda x: x.get('filled_at', ''), reverse=True)
+    # Сортируем по дате заполнения (новые сверху).
+    # Нельзя сравнивать строки вида DD.MM.YYYY: тогда 29.11 окажется выше 05.12.
+    def _filled_at_key(item):
+        value = str(item.get('filled_at', '') or '').strip()
+        for fmt in ('%d.%m.%Y %H:%M', '%d.%m.%Y %H:%M:%S', '%d.%m.%Y'):
+            try:
+                return datetime.strptime(value, fmt)
+            except Exception:
+                continue
+        return datetime.min
+
+    questionnaires.sort(key=_filled_at_key, reverse=True)
 
     # Сколько анкет заполнено за последние 7 дней (для статистики на сайте)
     now = datetime.now()
