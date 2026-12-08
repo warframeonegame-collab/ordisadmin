@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 
 from utils.database import Database
+from utils.rules_store import SYNC_RULES_COMMAND
 
 class WebCommands(commands.Cog):
     """Cog для обработки команд с веб-панели"""
@@ -20,6 +21,10 @@ class WebCommands(commands.Cog):
     @tasks.loop(seconds=5)
     async def check_commands(self):
         """Забирает команды из очереди PostgreSQL (таблица pending_commands)."""
+        # До готовности бота не трогаем очередь: иначе команды удалятся,
+        # так и не выполнившись (каналы ещё недоступны).
+        if not self.bot.is_ready():
+            return
         try:
             pending = self.db.pop_pending_commands()
         except Exception as e:
@@ -33,7 +38,17 @@ class WebCommands(commands.Cog):
         channel_id = item.get('channel_id')
         executor = item.get('executor', 'Unknown')
         executor_id = item.get('executor_id', '')
-        
+
+        # Служебная команда: обновить сообщение с правилами в канале правил
+        if command_text.strip() == SYNC_RULES_COMMAND:
+            cog = self.bot.get_cog('RulesPanel')
+            if cog:
+                logging.info(f"[WebCommands] Синхронизация правил (запросил {executor})")
+                await cog.sync_from_web(executor)
+            else:
+                logging.error("[WebCommands] Cog RulesPanel не найден")
+            return
+
         if not command_text or not channel_id:
             return
         

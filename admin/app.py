@@ -39,6 +39,9 @@ from utils.database import Database
 from utils.questionnaire import (RECRUITMENT_QUESTIONS, QUESTIONNAIRE_CATEGORIES,
                                   QUESTIONNAIRE_SEARCH_KEYS)
 
+# Общие данные правил: служебная команда для бота
+from utils.rules_store import SYNC_RULES_COMMAND
+
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 
@@ -1215,6 +1218,24 @@ def api_member_activity(user_id):
     except Exception as e:
         return jsonify({'activity': [], 'error': str(e)}), 500
 
+# ==================== СИНХРОНИЗАЦИЯ ПРАВИЛ С DISCORD ====================
+
+def queue_rules_sync():
+    """Ставит боту команду обновить сообщение с правилами.
+
+    Сайт не обращается к Discord напрямую: бот сам заберёт команду из
+    очереди, отредактирует сообщение и опубликует изменения в «Объявлениях».
+    """
+    try:
+        get_db().add_pending_command(
+            command=SYNC_RULES_COMMAND,
+            channel_id=config.LOG_CHANNEL_ID,
+            executor=session.get('username', 'Unknown'),
+            executor_id=session.get('user_id', ''),
+        )
+    except Exception as e:
+        logging.error(f"Не удалось поставить обновление правил в очередь: {e}")
+
 # ==================== HIERARCHY CONNECTIONS API ====================
 
 HIERARCHY_FILE = os.path.join(config.DATA_DIR, 'hierarchy.json')
@@ -1279,6 +1300,7 @@ def api_rules_hierarchy_save():
         user_name=session.get('username', 'Unknown')
     )
     
+    queue_rules_sync()
     return jsonify({'success': True})
 
 @app.route('/api/rules/connections', methods=['GET'])
@@ -1358,6 +1380,7 @@ def api_rules_legend_names_save():
         user_name=session.get('username', 'Unknown')
     )
     
+    queue_rules_sync()
     return jsonify({'success': True})
 
 # ==================== RULES SECTIONS API ====================
@@ -1426,6 +1449,7 @@ def api_rules_inactivity_save():
         user_name=session.get('username', 'Unknown')
     )
     
+    queue_rules_sync()
     return jsonify({'success': True})
 
 @app.route('/api/rules/sections', methods=['GET'])
@@ -1469,6 +1493,7 @@ def api_rules_sections_create():
         user_name=session.get('username', 'Unknown')
     )
     
+    queue_rules_sync()
     return jsonify({'success': True, 'id': section_id})
 
 @app.route('/api/rules/sections/<section_id>', methods=['GET'])
@@ -1510,6 +1535,7 @@ def api_rules_sections_update(section_id):
                 user_name=session.get('username', 'Unknown')
             )
             
+            queue_rules_sync()
             return jsonify({'success': True})
     
     return jsonify({'error': 'Раздел не найден'}), 404
@@ -1534,6 +1560,7 @@ def api_rules_sections_delete(section_id):
                 user_name=session.get('username', 'Unknown')
             )
             
+            queue_rules_sync()
             return jsonify({'success': True})
     
     return jsonify({'error': 'Раздел не найден'}), 404
@@ -2441,14 +2468,31 @@ def api_announcements_get():
             # Извлекаем заголовок (первая строка с **жирным** или до первого переноса)
             title = ''
             text = content
-            lines = content.strip().split('\n', 1)
-            if lines and lines[0].startswith('**') and lines[0].endswith('**'):
-                title = lines[0].strip('*')
-                text = lines[1] if len(lines) > 1 else ''
-            elif lines and '**' in lines[0]:
-                # Первая строка может содержать заголовок без маркдауна
-                title = lines[0].strip()
-                text = lines[1] if len(lines) > 1 else ''
+            msg_embeds = msg.get('embeds') or []
+            if not content.strip() and msg_embeds:
+                # Сообщение только с embed (например, анонс изменений правил)
+                first = msg_embeds[0]
+                title = (first.get('title') or '').strip()
+                text = (first.get('description') or '').strip()
+                extra = []
+                for field in first.get('fields') or []:
+                    fname = (field.get('name') or '').strip()
+                    fvalue = (field.get('value') or '').strip()
+                    if fname and fvalue:
+                        extra.append(f"**{fname}**: {fvalue}")
+                    elif fvalue:
+                        extra.append(fvalue)
+                if extra:
+                    text = (text + '\n\n' if text else '') + '\n'.join(extra)
+            else:
+                lines = content.strip().split('\n', 1)
+                if lines and lines[0].startswith('**') and lines[0].endswith('**'):
+                    title = lines[0].strip('*')
+                    text = lines[1] if len(lines) > 1 else ''
+                elif lines and '**' in lines[0]:
+                    # Первая строка может содержать заголовок без маркдауна
+                    title = lines[0].strip()
+                    text = lines[1] if len(lines) > 1 else ''
             
             announcements.append({
                 'id': msg['id'],
