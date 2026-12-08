@@ -19,7 +19,6 @@ logger = logging.getLogger(__name__)
 
 # Маркеры в футере панелей — по ним находим закреплённые сообщения при перезапуске
 PANEL_FOOTER_MARKER = "Arasaka Plaza • Система верификации"
-RULES_PANEL_FOOTER_MARKER = "Arasaka Plaza • Ознакомление с правилами"
 
 NICKNAME_ALLOWED = r'^[a-zA-Z0-9_\-\.\[\] ]+$'
 
@@ -392,23 +391,6 @@ def _build_panel_embed() -> discord.Embed:
     return embed
 
 
-def _build_rules_consent_embed() -> discord.Embed:
-    embed = discord.Embed(
-        title="📜 Ознакомление с правилами",
-        description=(
-            "Это **обязательный шаг** после заполнения анкеты.\n\n"
-            "Пожалуйста, внимательно прочитайте правила клана в этом канале. "
-            "Когда закончите, нажмите кнопку ниже — после этого бот выдаст "
-            "роль **«Участник клана»**.\n\n"
-            "_Если вы ещё не указали игровой ник или не заполнили анкету, "
-            "сначала завершите верификацию в канале верификации._"
-        ),
-        color=discord.Color.green()
-    )
-    embed.set_footer(text=RULES_PANEL_FOOTER_MARKER)
-    return embed
-
-
 class Verification(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -432,7 +414,6 @@ class Verification(commands.Cog):
     @commands.Cog.listener()
     async def on_ready(self):
         await self._ensure_panel()
-        await self._ensure_rules_panel()
         await self._backfill_rules_consent()
 
     async def _ensure_panel(self):
@@ -478,41 +459,6 @@ class Verification(commands.Cog):
             logger.warning("[Verification] Нет прав для обновления панели верификации")
         except Exception as e:
             logger.error(f"[Verification] Ошибка панели верификации: {e}")
-
-    async def _ensure_rules_panel(self):
-        """Создаёт/обновляет закреплённое сообщение с кнопкой согласия в канале правил."""
-        channel = self.bot.get_channel(RULES_CHANNEL_ID)
-        if not channel:
-            logger.warning("[Verification] Канал правил для согласия не найден!")
-            return
-
-        embed = _build_rules_consent_embed()
-        target = None
-        try:
-            for msg in await channel.pins():
-                if msg.embeds and msg.embeds[0].footer.text == RULES_PANEL_FOOTER_MARKER:
-                    target = msg
-                    break
-        except discord.HTTPException as e:
-            logger.debug(f"[Verification] Не удалось получить закреплённые правила: {e}")
-
-        try:
-            if target:
-                if not (target.embeds and target.embeds[0].description == embed.description
-                        and target.embeds[0].title == embed.title):
-                    await target.edit(embed=embed, view=self._rules_view)
-                    logger.info("[Verification] Панель согласия с правилами обновлена")
-                else:
-                    logger.info("[Verification] Панель согласия с правилами уже актуальна")
-            else:
-                msg = await channel.send(embed=embed, view=self._rules_view)
-                try:
-                    await msg.pin()
-                except discord.HTTPException:
-                    pass
-                logger.info("[Verification] Панель согласия с правилами создана и закреплена")
-        except Exception as e:
-            logger.error(f"[Verification] Ошибка панели согласия с правилами: {e}")
 
     async def _backfill_rules_consent(self):
         """Помечает уже верифицированных участников как согласившихся с правилами."""

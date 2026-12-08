@@ -72,13 +72,68 @@ class RulesPanel(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
-        # Создаём сообщение, если его ещё нет. Существующее не трогаем:
-        # обновления приходят командой из админки (с анонсом изменений).
+        # При первом запуске (или если на сообщении нет кнопки согласия)
+        # чистим канал и публикуем правила с кнопкой верификации.
         try:
             async with self._lock:
-                await self._sync(executor=None, announce=False, create_only=True)
+                await self._ensure_initial()
         except Exception as e:
             logger.error(f"[RulesPanel] Ошибка первичной публикации правил: {e}")
+
+    async def _ensure_initial(self):
+        channel = self.bot.get_channel(config.RULES_CHANNEL_ID)
+        if channel is None:
+            logger.warning("[RulesPanel] Канал правил не найден")
+            return
+
+        data = load_rules_data()
+        if not data['sections'] and not (data['hierarchy'] or {}).get('tiers'):
+            logger.info("[RulesPanel] Правила пусты — сообщение не публикуем")
+            return
+
+        view = self._get_consent_view()
+        existing = await self._find_existing(channel)
+        if existing and view is not None and self._has_consent_button(existing[-1], view):
+            logger.debug("[RulesPanel] Сообщение с правилами и кнопкой уже существует")
+            return
+
+        # Кнопки нет — значит это старая версия сообщения (или его нет вовсе).
+        # Чистим канал (вместе с отдельной панелью согласия) и публикуем заново.
+        logger.info("[RulesPanel] Очищаю канал правил и публикую сообщение с кнопкой")
+        await self._purge_channel(channel)
+        await self._sync(executor=None, announce=False, create_only=False)
+
+    # ==================== КНОПКА СОГЛАСИЯ ====================
+
+    def _get_consent_view(self):
+        """Постоянная кнопка «Я ознакомился с правилами» из кога верификации."""
+        cog = self.bot.get_cog('Verification')
+        return getattr(cog, '_rules_view', None) if cog else None
+
+    @staticmethod
+    def _message_custom_ids(message):
+        ids = set()
+        for row in getattr(message, 'components', None) or []:
+            for child in getattr(row, 'children', None) or []:
+                custom_id = getattr(child, 'custom_id', None)
+                if custom_id:
+                    ids.add(custom_id)
+        return ids
+
+    def _has_consent_button(self, message, view):
+        if message is None or view is None:
+            return False
+        expected = {getattr(child, 'custom_id', None) for child in view.children}
+        expected.discard(None)
+        return bool(expected) and expected.issubset(self._message_custom_ids(message))
+
+    async def _purge_channel(self, channel):
+        """Удаляет все сообщения в канале правил."""
+        try:
+            deleted = await channel.purge(limit=None)
+            logger.info(f"[RulesPanel] Очищено сообщений в канале правил: {len(deleted)}")
+        except discord.HTTPException as e:
+            logger.error(f"[RulesPanel] Не удалось очистить канал правил: {e}")
 
     # ==================== ВНЕШНИЙ ВЫЗОВ ====================
 
@@ -242,19 +297,34 @@ class RulesPanel(commands.Cog):
         return [message for _, message in found]
 
     async def _apply_batches(self, channel, batches, existing):
-        """Редактирует существующие сообщения, создаёт недостающие, удаляет лишние."""
+        """Редактирует существующие сообщения, создаёт недостающие, удаляет лишние.
+
+        Кнопка согласия добавляется к последнему сообщению — она оказывается
+        прямо под текстом правил.
+        """
+        view = self._get_consent_view()
+        total = len(batches)
         saved = None
         for index, batch in enumerate(batches):
+            is_last = index == total - 1
+            kwargs = {'embeds': batch}
+            if is_last:
+                if view is not None:
+                    kwargs['view'] = view
+            else:
+                # На всех сообщениях кроме последнего кнопок быть не должно
+                kwargs['view'] = None
+
             if index < len(existing):
                 message = existing[index]
                 try:
-                    await message.edit(embeds=batch)
+                    await message.edit(**kwargs)
                 except discord.HTTPException as e:
                     logger.error(f"[RulesPanel] Не удалось обновить сообщение: {e}")
                     continue
             else:
                 try:
-                    message = await channel.send(embeds=batch)
+                    message = await channel.send(**kwargs)
                 except discord.HTTPException as e:
                     logger.error(f"[RulesPanel] Не удалось отправить сообщение: {e}")
                     continue
