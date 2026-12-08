@@ -2325,6 +2325,8 @@ def api_questionnaires():
         return datetime.min
 
     questionnaires.sort(key=_filled_at_key, reverse=True)
+    latest_item = max(questionnaires, key=_filled_at_key, default=None)
+    latest_filled_at = latest_item.get('filled_at', '') if latest_item else ''
 
     # Сколько анкет заполнено за последние 7 дней (для статистики на сайте)
     now = datetime.now()
@@ -2349,6 +2351,7 @@ def api_questionnaires():
         'total': total,
         'total_pages': total_pages,
         'new_total': new_total,
+        'latest_filled_at': latest_filled_at,
         'fields': [
             {
                 'key': q['key'],

@@ -354,9 +354,26 @@ function meaningful(value) {
 }
 
 function parseFilledAt(value) {
-    const match = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(String(value || ''));
+    const match = /^(\d{2})\.(\d{2})\.(\d{4})(?:[ T](\d{2}):(\d{2}))?/.exec(String(value || ''));
     if (!match) return null;
-    return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+    return new Date(
+        Number(match[3]),
+        Number(match[2]) - 1,
+        Number(match[1]),
+        Number(match[4] || 0),
+        Number(match[5] || 0)
+    );
+}
+
+function sortByFilledAtDesc(list) {
+    return list.slice().sort((a, b) => {
+        const left = parseFilledAt(a.filled_at);
+        const right = parseFilledAt(b.filled_at);
+        if (!left && !right) return 0;
+        if (!left) return 1;
+        if (!right) return -1;
+        return right.getTime() - left.getTime();
+    });
 }
 
 function isNewQuestionnaire(filledAt) {
@@ -530,10 +547,16 @@ async function loadQuestionnaires(page) {
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || ('HTTP ' + resp.status));
 
-        const qList = Array.isArray(data.questionnaires) ? data.questionnaires : [];
+        // Страховка от старого бэкенда: даже если он отдал анкеты не по порядку,
+        // на странице они всегда идут от новых к старым.
+        const qList = sortByFilledAtDesc(
+            Array.isArray(data.questionnaires) ? data.questionnaires : []
+        );
         const total = data.total || 0;
         const totalPages = data.total_pages || 1;
         const pageNumber = data.page || 1;
+        const latestFilledAt = data.latest_filled_at
+            || (qList.length ? qList[0].filled_at : '');
 
         questionnaireMeta = {
             fields: data.fields || [],
@@ -543,8 +566,8 @@ async function loadQuestionnaires(page) {
         document.getElementById('stat-total').textContent = total;
         document.getElementById('stat-new').textContent = data.new_total || 0;
         document.getElementById('stat-on-page').textContent = qList.length;
-        document.getElementById('stat-latest').textContent = qList.length
-            ? String(qList[0].filled_at || '—').substring(0, 10) : '—';
+        document.getElementById('stat-latest').textContent = latestFilledAt
+            ? String(latestFilledAt).substring(0, 10) : '—';
         document.getElementById('q-page-info').textContent = total
             ? `Страница ${pageNumber} из ${totalPages}` : '';
 
