@@ -141,6 +141,14 @@ class Database:
                 key TEXT PRIMARY KEY, value JSONB
             )
             """,
+            """
+            CREATE TABLE IF NOT EXISTS questionnaire_config (
+                id INTEGER PRIMARY KEY DEFAULT 1,
+                questions JSONB NOT NULL DEFAULT '[]'::JSONB,
+                updated_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_by TEXT
+            )
+            """,
         ]
         with self.conn.cursor() as cur:
             for cmd in commands:
@@ -742,6 +750,34 @@ class Database:
             cur.execute("DELETE FROM pending_commands RETURNING *")
             rows = cur.fetchall()
         return [dict(r) for r in rows]
+
+    # ------------------------------------------------------------------ #
+    # Конфигурация анкеты (вопросы, редактируемые с сайта)
+    # ------------------------------------------------------------------ #
+    def get_questionnaire_questions(self):
+        """Список вопросов анкеты или None, если конфигурация не сохранена."""
+        if not self.enabled:
+            return None
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT questions FROM questionnaire_config WHERE id = 1")
+            row = cur.fetchone()
+        if not row:
+            return None
+        return self._json_load(row[0])
+
+    def set_questionnaire_questions(self, questions, updated_by=''):
+        """Сохраняет список вопросов анкеты."""
+        if not self.enabled:
+            return False
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO questionnaire_config (id, questions, updated_at, updated_by) "
+                "VALUES (1, %s::JSONB, NOW(), %s) "
+                "ON CONFLICT (id) DO UPDATE SET questions = EXCLUDED.questions, "
+                "updated_at = NOW(), updated_by = EXCLUDED.updated_by",
+                (json.dumps(questions, ensure_ascii=False), updated_by),
+            )
+        return True
 
     # ------------------------------------------------------------------ #
 

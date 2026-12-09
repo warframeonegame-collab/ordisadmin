@@ -123,6 +123,7 @@
                     ('settings_manage', 'Настройки сайта'),
                     ('questionnaires_view', 'Просмотр анкет'),
                     ('rules_edit', 'Редактирование правил'),
+                    ('questionnaire_edit', 'Редактирование анкеты'),
                 ] %}
                 <tr>
                     <td>{{ desc }}</td>
@@ -186,6 +187,7 @@
                         ('settings_manage', 'Настройки'),
                         ('questionnaires_view', 'Анкеты'),
                         ('rules_edit', 'Правила'),
+                        ('questionnaire_edit', 'Анкета'),
                     ] %}
                     <div class="col-md-4">
                         <div class="form-check">
@@ -355,7 +357,7 @@ document.getElementById('createRoleForm')?.addEventListener('submit', async (e) 
     const roleDisplay = formData.get('role_display');
     
     const permissions = {};
-    const permKeys = ['dashboard', 'members_view_own', 'members_view_all', 'members_edit', 'logs_view', 'commands_use', 'members_kick_ban', 'timers_view', 'roles_manage', 'settings_manage', 'questionnaires_view', 'rules_edit'];
+    const permKeys = ['dashboard', 'members_view_own', 'members_view_all', 'members_edit', 'logs_view', 'commands_use', 'members_kick_ban', 'timers_view', 'roles_manage', 'settings_manage', 'questionnaires_view', 'rules_edit', 'questionnaire_edit'];
     permKeys.forEach(perm => {
         permissions[perm] = formData.has('perm_' + perm);
     });

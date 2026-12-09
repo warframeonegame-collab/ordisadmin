@@ -36,8 +36,8 @@ bot_errors_manager = BotErrorsManager()
 from utils.database import Database
 
 # Единое описание анкеты (используется ботом и сайтом)
-from utils.questionnaire import (RECRUITMENT_QUESTIONS, QUESTIONNAIRE_CATEGORIES,
-                                  QUESTIONNAIRE_SEARCH_KEYS)
+from utils.questionnaire import (QUESTIONNAIRE_CATEGORIES, get_questions,
+                                  get_search_keys, save_questions)
 
 # Общие данные правил: служебная команда для бота
 from utils.rules_store import SYNC_RULES_COMMAND
@@ -955,6 +955,17 @@ def questionnaires():
     if not has_permission(user_id, 'questionnaires_view') and not has_permission(user_id, 'logs_view'):
         abort(403)
     return render_template('questionnaires.html', role=session.get('role', 'user'))
+
+@app.route('/questionnaire-builder')
+@login_required
+def questionnaire_builder():
+    if not has_permission(session.get('user_id'), 'questionnaire_edit'):
+        abort(403)
+    return render_template(
+        'questionnaire_builder.html',
+        role=session.get('role', 'user'),
+        categories=QUESTIONNAIRE_CATEGORIES,
+    )
 
 @app.route('/timers')
 @login_required
@@ -2331,10 +2342,11 @@ def api_questionnaires():
 
     # Поиск по нику/ID и полям анкеты — по всей выборке, а не только по странице
     if search:
+        search_keys = get_search_keys()
         filtered = []
         for item in questionnaires:
             haystack = ' '.join(
-                str(item.get(key, '')) for key in QUESTIONNAIRE_SEARCH_KEYS
+                str(item.get(key, '')) for key in search_keys
             ).lower()
             if search in haystack:
                 filtered.append(item)
@@ -2389,10 +2401,48 @@ def api_questionnaires():
                 'display': q.get('display', 'text'),
                 'primary': bool(q.get('primary')),
             }
-            for q in RECRUITMENT_QUESTIONS
+            for q in get_questions()
         ],
         'categories': QUESTIONNAIRE_CATEGORIES,
     })
+
+
+@app.route('/api/questionnaire/config', methods=['GET'])
+@login_required
+def api_questionnaire_config_get():
+    """Текущая конфигурация анкеты для конструктора."""
+    if not has_permission(session.get('user_id'), 'questionnaire_edit'):
+        return jsonify({'error': 'Forbidden'}), 403
+    return jsonify({
+        'questions': get_questions(force=True),
+        'categories': QUESTIONNAIRE_CATEGORIES,
+    })
+
+
+@app.route('/api/questionnaire/config', methods=['POST'])
+@login_required
+def api_questionnaire_config_save():
+    """Сохраняет вопросы анкеты, отредактированные на сайте."""
+    if not has_permission(session.get('user_id'), 'questionnaire_edit'):
+        return jsonify({'error': 'Forbidden'}), 403
+
+    data = request.get_json(silent=True) or {}
+    questions = data.get('questions')
+    try:
+        saved = save_questions(questions, updated_by=session.get('username', 'Unknown'))
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        logging.error(f"Не удалось сохранить вопросы анкеты: {e}")
+        return jsonify({'error': 'Не удалось сохранить вопросы. Попробуйте ещё раз.'}), 500
+
+    logs_manager.log_site_action(
+        action='Изменение анкеты рекрута',
+        description=f'Вопросов в анкете: {len(saved)}',
+        user_id=session.get('user_id', ''),
+        user_name=session.get('username', 'Unknown')
+    )
+    return jsonify({'success': True, 'questions': saved})
 
 @app.route('/api/leaderboard')
 @login_required

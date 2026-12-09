@@ -55,6 +55,7 @@ ROLE_PERMISSIONS = {
         'settings_manage': False,
         'questionnaires_view': True,
         'rules_edit': False,
+        'questionnaire_edit': False,
     },
     'user': {
         'dashboard': True,
@@ -68,6 +69,7 @@ ROLE_PERMISSIONS = {
         'roles_manage': False,
         'settings_manage': False,
         'rules_edit': False,
+        'questionnaire_edit': False,
     },
     'admin': {
         'dashboard': True,
@@ -82,6 +84,7 @@ ROLE_PERMISSIONS = {
         'settings_manage': False,
         'questionnaires_view': True,
         'rules_edit': True,
+        'questionnaire_edit': True,
     },
     'cofounder': {
         'dashboard': True,
@@ -96,6 +99,7 @@ ROLE_PERMISSIONS = {
         'settings_manage': False,
         'questionnaires_view': True,
         'rules_edit': True,
+        'questionnaire_edit': True,
     },
     'founder': {
         'dashboard': True,
@@ -110,6 +114,7 @@ ROLE_PERMISSIONS = {
         'settings_manage': True,
         'questionnaires_view': True,
         'rules_edit': True,
+        'questionnaire_edit': True,
         'antileak_view': True,
     },
 }

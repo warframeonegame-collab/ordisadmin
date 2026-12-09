@@ -82,6 +82,13 @@
                         {% endif %}
                     </a>
                 </li>
+                {% if role in ['admin', 'cofounder', 'founder'] %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'questionnaire_builder' %}active{% endif %}" href="{{ url_for('questionnaire_builder') }}">
+                        <i class="fas fa-pen-to-square"></i><span>Конструктор анкеты</span>
+                    </a>
+                </li>
+                {% endif %}
                 <li class="nav-item">
                     <a class="nav-link {% if request.endpoint == 'logs' %}active{% endif %}" href="{{ url_for('logs') }}">
                         <i class="fas fa-list-alt"></i><span>Логи</span>
