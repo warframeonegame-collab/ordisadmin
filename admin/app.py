@@ -954,18 +954,12 @@ def questionnaires():
     # Доступ: admin+, или рекрутер с правом questionnaires_view
     if not has_permission(user_id, 'questionnaires_view') and not has_permission(user_id, 'logs_view'):
         abort(403)
-    return render_template('questionnaires.html', role=session.get('role', 'user'))
-
-@app.route('/questionnaire-builder')
-@login_required
-def questionnaire_builder():
-    if not has_permission(session.get('user_id'), 'questionnaire_edit'):
-        abort(403)
     return render_template(
-        'questionnaire_builder.html',
+        'questionnaires.html',
         role=session.get('role', 'user'),
         categories=QUESTIONNAIRE_CATEGORIES,
     )
+
 
 @app.route('/timers')
 @login_required

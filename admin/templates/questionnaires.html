@@ -8,7 +8,14 @@
         <h1><i class="fas fa-clipboard-list"></i> Анкеты рекрутинга</h1>
         <p class="text-muted mb-0">Ответы новичков клана: опыт, активность и планы в Warframe</p>
     </div>
-    <span class="badge q-count-badge" id="q-count-badge"><i class="fas fa-circle-notch fa-spin me-1"></i> загрузка</span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        {% if role in ['admin', 'cofounder', 'founder'] %}
+        <button class="btn btn-outline-primary btn-sm" id="q-questions-btn" onclick="openQuestionBuilder()" title="Редактировать вопросы анкеты">
+            <i class="fas fa-pen-to-square"></i> <span id="q-questions-btn-label">Вопросы анкеты</span>
+        </button>
+        {% endif %}
+        <span class="badge q-count-badge" id="q-count-badge"><i class="fas fa-circle-notch fa-spin me-1"></i> загрузка</span>
+    </div>
 </div>
 
 <!-- Поиск -->
@@ -66,6 +73,43 @@
         </div>
     </div>
 </div>
+
+
+{% if role in ['admin', 'cofounder', 'founder'] %}
+<!-- Модалка: конструктор анкеты -->
+<div class="modal fade" id="questionBuilderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title"><i class="fas fa-pen-to-square me-2"></i>Вопросы анкеты</h5>
+                    <div class="text-muted small">Изменения подхватываются ботом автоматически для новых анкет в ЛС.</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-secondary d-flex gap-2 align-items-start py-2">
+                    <i class="fas fa-circle-info mt-1"></i>
+                    <div class="small">
+                        <div><strong>Ключ</strong> — латиницей без пробелов (например <code>favorite_mode</code>). Ключ существующего вопроса лучше не менять: старые ответы останутся под старым ключом.</div>
+                        <div class="text-muted">Для вопросов с выбором задайте варианты. «Другой вариант» бот предложит сам.</div>
+                    </div>
+                </div>
+                <div id="qb-container" class="d-flex flex-column gap-3">
+                    <div class="text-center text-muted py-4"><i class="fas fa-circle-notch fa-spin me-2"></i>Загрузка...</div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between gap-2 flex-wrap">
+                <button type="button" class="btn btn-outline-secondary" onclick="qbAddQuestion()"><i class="fas fa-plus"></i> Добавить вопрос</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+                    <button type="button" class="btn btn-primary" onclick="qbSave()" id="qb-save-btn"><i class="fas fa-save"></i> Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- Список анкет -->
 <div class="card q-list-card">
@@ -320,6 +364,16 @@
   .q-avatar { width: 44px; height: 44px; }
   .q-grid { grid-template-columns: 1fr; }
 }
+
+/* ===== конструктор анкеты (модалка) ===== */
+.qb-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; }
+.qb-card .card-header { background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.06); }
+.qb-num { width: 28px; height: 28px; border-radius: 8px; background: rgba(155,89,182,0.2); color: #d7b7ea; display: inline-flex; align-items:center; justify-content:center; font-weight: 700; font-size: 0.85rem; }
+.qb-opt-row { display: grid; grid-template-columns: 90px 1fr 1fr 42px; gap: 8px; align-items: center; }
+@media (max-width: 900px) { .qb-opt-row { grid-template-columns: 1fr 1fr; } .qb-opt-row .btn { grid-column: 2; justify-self: end; } }
+.small-label { font-size: 0.78rem; color: #b9c0c7; margin-bottom: 4px; }
+#questionBuilderModal .modal-content { background: #171a21; border: 1px solid rgba(255,255,255,0.08); }
+#questionBuilderModal .modal-header, #questionBuilderModal .modal-footer { border-color: rgba(255,255,255,0.08); }
 </style>
 <script>
 let currentPage = 1;
@@ -575,6 +629,12 @@ async function loadQuestionnaires(page) {
         const fieldCount = questionnaireMeta.fields.length;
         badge.innerHTML = `<i class="fas fa-clipboard-check me-1"></i>${fieldCount ? fieldCount + ' вопросов' : 'анкета'}`;
 
+        const qBtn = document.getElementById('q-questions-btn-label');
+        if (qBtn) {
+            const n = fieldCount;
+            qBtn.textContent = n ? (n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'вопрос' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'вопроса' : 'вопросов'))) : 'Вопросы анкеты';
+        }
+
         if (qList.length === 0) {
             container.innerHTML = `
                 <div class="q-empty">
@@ -617,6 +677,258 @@ async function loadQuestionnaires(page) {
                 <h5>Ошибка загрузки</h5>
                 <p class="mb-0">${escapeHtml(e.message)}</p>
             </div>`;
+    }
+}
+
+
+// ========== Конструктор вопросов анкеты (модалка) ==========
+const QB_CATEGORIES = {{ categories | tojson }};
+let qbQuestions = [];
+
+function qbEsc(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function qbUid() {
+    return 'qb_' + Math.random().toString(36).slice(2, 10);
+}
+
+function qbDefault() {
+    return {_id: qbUid(), key: '', label: '', icon: '❓', category: 'about', type: 'text',
+            question: '', primary: false, optional: false, display: 'tags', options: []};
+}
+
+function qbNormalize(q) {
+    return {
+        _id: qbUid(), key: q.key || '', label: q.label || '', icon: q.icon || '',
+        category: q.category || 'about', type: q.type || 'text', question: q.question || '',
+        primary: !!q.primary, optional: !!q.optional, display: q.display || 'tags',
+        options: Array.isArray(q.options) ? q.options.map(o => ({
+            label: o.label || '', value: o.value || o.label || '', emoji: o.emoji || ''
+        })) : []
+    };
+}
+
+function qbCountLabel() {
+    const n = qbQuestions.length;
+    const label = n ? (n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'вопрос' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'вопроса' : 'вопросов'))) : 'Вопросы анкеты';
+    const el = document.getElementById('q-questions-btn-label');
+    if (el) el.textContent = label;
+}
+
+function qbCategoryOptions(selected) {
+    return Object.entries(QB_CATEGORIES).map(([key, meta]) => {
+        const label = ((meta.icon || '') + ' ' + (meta.title || key)).trim();
+        return '<option value="' + qbEsc(key) + '" ' + (key === selected ? 'selected' : '') + '>' + qbEsc(label) + '</option>';
+    }).join('');
+}
+
+function qbRender() {
+    const box = document.getElementById('qb-container');
+    if (!box) return;
+    if (!qbQuestions.length) {
+        box.innerHTML = '<div class="alert alert-warning">Вопросов нет. Добавьте хотя бы один.</div>';
+    } else {
+        box.innerHTML = qbQuestions.map(qbRenderQuestion).join('');
+    }
+    qbCountLabel();
+}
+
+function qbRenderQuestion(q, index) {
+    const showOptions = q.type === 'choice' || q.type === 'multi';
+    const optionsHtml = showOptions ? `
+        <div class="mt-3">
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                <div>
+                    <div class="small-label mb-0">Варианты ответа</div>
+                    <div class="text-muted" style="font-size:0.75rem;">Название — на кнопке в Discord, значение сохраняется в анкету.</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="qbAddOption(${index})"><i class="fas fa-plus"></i> Вариант</button>
+            </div>
+            <div class="small-label qb-opt-row d-none d-md-grid">
+                <div>Эмодзи</div><div>Название</div><div>Значение</div><div></div>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                ${(q.options || []).map((o, oi) => `
+                    <div class="qb-opt-row">
+                        <input class="form-control form-control-sm" placeholder="😀" value="${qbEsc(o.emoji || '')}" oninput="qbSetOption(${index}, ${oi}, 'emoji', this.value)">
+                        <input class="form-control form-control-sm" placeholder="Название" value="${qbEsc(o.label || '')}" oninput="qbSetOption(${index}, ${oi}, 'label', this.value)">
+                        <input class="form-control form-control-sm" placeholder="Значение" value="${qbEsc(o.value || '')}" oninput="qbSetOption(${index}, ${oi}, 'value', this.value)">
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="qbRemoveOption(${index}, ${oi})" title="Удалить вариант"><i class="fas fa-times"></i></button>
+                    </div>
+                `).join('')}
+                ${(!q.options || !q.options.length) ? '<div class="text-muted small">Вариантов пока нет — добавьте хотя бы один.</div>' : ''}
+            </div>
+        </div>` : '';
+
+    return `
+    <div class="card qb-card" id="qb-${q._id}">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <div class="d-flex align-items-center gap-2">
+                <span class="qb-num">${index + 1}</span>
+                <strong>${qbEsc(q.label || 'Новый вопрос')}</strong>
+                <span class="text-muted small">${qbEsc(q.key || 'без ключа')}</span>
+            </div>
+            <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="qbMove(${index}, -1)" title="Выше"><i class="fas fa-arrow-up"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="qbMove(${index}, 1)" title="Ниже"><i class="fas fa-arrow-down"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="qbDelete(${index})" title="Удалить вопрос"><i class="fas fa-trash"></i></button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="small-label">Ключ (латиница)</label>
+                    <input class="form-control" value="${qbEsc(q.key)}" placeholder="favorite_mode" oninput="qbSet(${index}, 'key', this.value)">
+                </div>
+                <div class="col-md-4">
+                    <label class="small-label">Короткое название</label>
+                    <input class="form-control" value="${qbEsc(q.label)}" placeholder="Любимый режим" oninput="qbSet(${index}, 'label', this.value); qbSyncTitle(${index})">
+                </div>
+                <div class="col-md-2">
+                    <label class="small-label">Иконка</label>
+                    <input class="form-control" value="${qbEsc(q.icon)}" placeholder="🎮" oninput="qbSet(${index}, 'icon', this.value)">
+                </div>
+                <div class="col-md-2">
+                    <label class="small-label">Категория</label>
+                    <select class="form-select" onchange="qbSet(${index}, 'category', this.value)">${qbCategoryOptions(q.category)}</select>
+                </div>
+                <div class="col-md-3">
+                    <label class="small-label">Тип ответа</label>
+                    <select class="form-select" onchange="qbSet(${index}, 'type', this.value); qbRender();">
+                        <option value="text" ${q.type === 'text' ? 'selected' : ''}>Текст</option>
+                        <option value="choice" ${q.type === 'choice' ? 'selected' : ''}>Один вариант (кнопки)</option>
+                        <option value="multi" ${q.type === 'multi' ? 'selected' : ''}>Несколько вариантов</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end flex-wrap gap-3">
+                    <label class="form-check mb-2"><input class="form-check-input" type="checkbox" ${q.primary ? 'checked' : ''} onchange="qbSet(${index}, 'primary', this.checked)"><span class="form-check-label">На карточке</span></label>
+                </div>
+                <div class="col-md-3 d-flex align-items-end flex-wrap gap-3">
+                    <label class="form-check mb-2"><input class="form-check-input" type="checkbox" ${q.optional ? 'checked' : ''} onchange="qbSet(${index}, 'optional', this.checked)"><span class="form-check-label">Необязательный</span></label>
+                </div>
+                <div class="col-md-3">
+                    <label class="small-label">Показ (для multi)</label>
+                    <select class="form-select" onchange="qbSet(${index}, 'display', this.value)" ${q.type !== 'multi' ? 'disabled' : ''}>
+                        <option value="tags" ${(q.display || 'tags') === 'tags' ? 'selected' : ''}>Теги</option>
+                        <option value="text" ${q.display === 'text' ? 'selected' : ''}>Текст</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="small-label">Текст вопроса (бот отправит в ЛС)</label>
+                    <textarea class="form-control" rows="2" placeholder="Например: Какой у тебя любимый режим?" oninput="qbSet(${index}, 'question', this.value)">${qbEsc(q.question)}</textarea>
+                </div>
+            </div>
+            ${optionsHtml}
+        </div>
+    </div>`;
+}
+
+function qbSet(index, field, value) { if (qbQuestions[index]) qbQuestions[index][field] = value; }
+function qbSyncTitle(index) {
+    const q = qbQuestions[index];
+    const card = document.getElementById('qb-' + (q && q._id));
+    const title = card ? card.querySelector('.card-header strong') : null;
+    if (title) title.textContent = (q && q.label) || 'Новый вопрос';
+}
+function qbAddQuestion() {
+    qbQuestions.push(qbDefault());
+    qbRender();
+    setTimeout(() => {
+        const last = qbQuestions[qbQuestions.length - 1];
+        const el = document.getElementById('qb-' + last._id);
+        if (el) el.scrollIntoView({behavior: 'smooth', block: 'center'});
+    }, 50);
+}
+function qbDelete(index) {
+    const q = qbQuestions[index];
+    if (!q) return;
+    if (!confirm('Удалить вопрос «' + (q.label || q.key || ('№' + (index + 1))) + '»?')) return;
+    qbQuestions.splice(index, 1);
+    qbRender();
+}
+function qbMove(index, dir) {
+    const next = index + dir;
+    if (next < 0 || next >= qbQuestions.length) return;
+    const item = qbQuestions.splice(index, 1)[0];
+    qbQuestions.splice(next, 0, item);
+    qbRender();
+}
+function qbAddOption(qIndex) {
+    if (!qbQuestions[qIndex]) return;
+    qbQuestions[qIndex].options = qbQuestions[qIndex].options || [];
+    qbQuestions[qIndex].options.push({label: '', value: '', emoji: ''});
+    qbRender();
+}
+function qbRemoveOption(qIndex, optIndex) {
+    if (!qbQuestions[qIndex] || !qbQuestions[qIndex].options) return;
+    qbQuestions[qIndex].options.splice(optIndex, 1);
+    qbRender();
+}
+function qbSetOption(qIndex, optIndex, field, value) {
+    if (!qbQuestions[qIndex] || !qbQuestions[qIndex].options || !qbQuestions[qIndex].options[optIndex]) return;
+    qbQuestions[qIndex].options[optIndex][field] = value;
+}
+
+async function openQuestionBuilder() {
+    const modalEl = document.getElementById('questionBuilderModal');
+    if (!modalEl) return;
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    const box = document.getElementById('qb-container');
+    box.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-circle-notch fa-spin me-2"></i>Загрузка...</div>';
+    try {
+        const resp = await fetch('/api/questionnaire/config');
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Ошибка загрузки');
+        qbQuestions = (data.questions || []).map(qbNormalize);
+        qbRender();
+    } catch (e) {
+        box.innerHTML = '<div class="alert alert-danger">Не удалось загрузить вопросы: ' + qbEsc(e.message) + '</div>';
+    }
+}
+
+function qbCollect() {
+    return qbQuestions.map(q => {
+        const item = {
+            key: (q.key || '').trim(), label: (q.label || '').trim(), icon: (q.icon || '').trim(),
+            category: q.category || 'about', type: q.type || 'text', question: (q.question || '').trim(),
+            primary: !!q.primary, optional: !!q.optional,
+        };
+        if (item.type === 'choice' || item.type === 'multi') {
+            item.options = (q.options || []).map(o => ({
+                label: (o.label || '').trim(), value: (o.value || o.label || '').trim(), emoji: (o.emoji || '').trim()
+            })).filter(o => o.label || o.value);
+            if (item.type === 'multi') item.display = q.display || 'tags';
+        }
+        return item;
+    });
+}
+
+async function qbSave() {
+    const btn = document.getElementById('qb-save-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Сохранение...';
+    try {
+        const resp = await fetch('/api/questionnaire/config', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({questions: qbCollect()})
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Ошибка сохранения');
+        qbQuestions = (data.questions || []).map(qbNormalize);
+        qbRender();
+        showToast('Анкета сохранена. Бот подхватит изменения автоматически.', 'success');
+        loadQuestionnaires(currentPage);
+    } catch (e) {
+        showToast('Ошибка: ' + e.message, 'danger', 5000);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Сохранить';
     }
 }
 
