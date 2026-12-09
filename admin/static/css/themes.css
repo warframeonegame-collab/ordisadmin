@@ -1,0 +1,643 @@
+/* ============================================================
+   ORDIS THEMES — Cyberpunk / Warframe
+   Подключается после style.css.
+   Переключение: <html data-theme="night-city"> + data-bs-theme.
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1) NIGHT CITY — неоновый циан + маджента (текущий стиль)
+   ------------------------------------------------------------ */
+html[data-theme="night-city"] {
+  color-scheme: dark;
+  --bg-deep: #08080e;
+  --bg-surface: rgba(16, 18, 28, 0.92);
+  --bg-glass: rgba(22, 24, 36, 0.55);
+  --bg-glass-hover: rgba(28, 30, 44, 0.7);
+  --bg-card-glass: rgba(18, 20, 32, 0.6);
+  --border-glass: rgba(255, 255, 255, 0.06);
+  --border-glass-hover: rgba(0, 212, 255, 0.2);
+  --text-primary: #eef2f8;
+  --text-secondary: rgba(238, 242, 248, 0.55);
+  --text-muted: rgba(238, 242, 248, 0.3);
+  --cyan: #00d4ff;
+  --cyan-glow: rgba(0, 212, 255, 0.25);
+  --rose: #ff0044;
+  --rose-glow: rgba(255, 0, 68, 0.25);
+  --gold: #f0b429;
+  --green: #00e676;
+  --violet: #7c4dff;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  --wf-gold: #f0c96a;
+  --wf-gold-dim: #b08d3f;
+  --wf-gold-glow: rgba(240, 201, 106, 0.28);
+  --neon-cyan: #00e5ff;
+  --neon-cyan-glow: rgba(0, 229, 255, 0.35);
+  --neon-magenta: #ff2e88;
+  --neon-magenta-glow: rgba(255, 46, 136, 0.3);
+  --accent-soft: rgba(0, 212, 255, 0.1);
+  --accent-softer: rgba(0, 212, 255, 0.05);
+  --accent-border: rgba(0, 229, 255, 0.2);
+  --grid-line: rgba(0, 212, 255, 0.015);
+  --grid-line-strong: rgba(0, 229, 255, 0.025);
+  --primary-2: #0095cc;
+  --sidebar-top: rgba(12, 13, 22, 0.97);
+  --sidebar-bottom: rgba(9, 10, 16, 0.95);
+  --body-glow-1: rgba(0, 212, 255, 0.07);
+  --body-glow-2: rgba(255, 0, 68, 0.05);
+  --card-deep-a: rgba(20, 22, 34, 0.92);
+  --card-deep-b: rgba(12, 13, 22, 0.95);
+  --table-head-bg: rgba(16, 18, 28, 0.97);
+  --gold-border: rgba(240, 201, 106, 0.18);
+  --chip-a: rgba(0, 212, 255, 0.18);
+  --chip-b: rgba(124, 77, 255, 0.18);
+}
+
+/* ------------------------------------------------------------
+   2) ARASAKA — корпоративный чёрный, алый и золото
+   ------------------------------------------------------------ */
+html[data-theme="arasaka"] {
+  color-scheme: dark;
+  --bg-deep: #0b0709;
+  --bg-surface: rgba(26, 14, 18, 0.94);
+  --bg-glass: rgba(40, 18, 24, 0.55);
+  --bg-glass-hover: rgba(56, 22, 29, 0.72);
+  --bg-card-glass: rgba(30, 15, 19, 0.62);
+  --border-glass: rgba(255, 255, 255, 0.07);
+  --border-glass-hover: rgba(255, 45, 74, 0.3);
+  --text-primary: #f8ecec;
+  --text-secondary: rgba(248, 236, 236, 0.58);
+  --text-muted: rgba(248, 236, 236, 0.32);
+  --cyan: #f5b544;
+  --cyan-glow: rgba(245, 181, 68, 0.3);
+  --rose: #ff2d4a;
+  --rose-glow: rgba(255, 45, 74, 0.3);
+  --gold: #f5b544;
+  --green: #3ddc84;
+  --violet: #ff2d4a;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --wf-gold: #f5b544;
+  --wf-gold-dim: #a87a22;
+  --wf-gold-glow: rgba(245, 181, 68, 0.3);
+  --neon-cyan: #ff2d4a;
+  --neon-cyan-glow: rgba(255, 45, 74, 0.32);
+  --neon-magenta: #ffb020;
+  --neon-magenta-glow: rgba(255, 176, 32, 0.3);
+  --accent-soft: rgba(245, 181, 68, 0.12);
+  --accent-softer: rgba(245, 181, 68, 0.06);
+  --accent-border: rgba(255, 45, 74, 0.24);
+  --grid-line: rgba(255, 45, 74, 0.02);
+  --grid-line-strong: rgba(245, 181, 68, 0.025);
+  --primary-2: #c43a2a;
+  --sidebar-top: rgba(18, 9, 12, 0.97);
+  --sidebar-bottom: rgba(10, 5, 7, 0.96);
+  --body-glow-1: rgba(245, 181, 68, 0.07);
+  --body-glow-2: rgba(255, 45, 74, 0.07);
+  --card-deep-a: rgba(32, 16, 20, 0.92);
+  --card-deep-b: rgba(14, 7, 10, 0.95);
+  --table-head-bg: rgba(24, 12, 16, 0.97);
+  --gold-border: rgba(245, 181, 68, 0.2);
+  --chip-a: rgba(245, 181, 68, 0.2);
+  --chip-b: rgba(255, 45, 74, 0.18);
+}
+
+/* ------------------------------------------------------------
+   3) NETRUNNER — терминальный неон: кислотный зелёный
+   ------------------------------------------------------------ */
+html[data-theme="netrunner"] {
+  color-scheme: dark;
+  --bg-deep: #030a06;
+  --bg-surface: rgba(7, 20, 13, 0.94);
+  --bg-glass: rgba(10, 30, 20, 0.55);
+  --bg-glass-hover: rgba(13, 40, 26, 0.72);
+  --bg-card-glass: rgba(8, 24, 16, 0.62);
+  --border-glass: rgba(120, 255, 190, 0.08);
+  --border-glass-hover: rgba(0, 255, 156, 0.28);
+  --text-primary: #e6fff2;
+  --text-secondary: rgba(230, 255, 242, 0.56);
+  --text-muted: rgba(230, 255, 242, 0.3);
+  --cyan: #00ff9c;
+  --cyan-glow: rgba(0, 255, 156, 0.28);
+  --rose: #ff3b6b;
+  --rose-glow: rgba(255, 59, 107, 0.28);
+  --gold: #b6ff3b;
+  --green: #00ff9c;
+  --violet: #00c2a8;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+  --wf-gold: #b6ff3b;
+  --wf-gold-dim: #5f8f1f;
+  --wf-gold-glow: rgba(182, 255, 59, 0.28);
+  --neon-cyan: #00ff9c;
+  --neon-cyan-glow: rgba(0, 255, 156, 0.32);
+  --neon-magenta: #ff3b6b;
+  --neon-magenta-glow: rgba(255, 59, 107, 0.3);
+  --accent-soft: rgba(0, 255, 156, 0.1);
+  --accent-softer: rgba(0, 255, 156, 0.05);
+  --accent-border: rgba(0, 255, 156, 0.22);
+  --grid-line: rgba(0, 255, 156, 0.02);
+  --grid-line-strong: rgba(0, 255, 156, 0.03);
+  --primary-2: #00a86b;
+  --sidebar-top: rgba(5, 16, 10, 0.97);
+  --sidebar-bottom: rgba(2, 8, 5, 0.96);
+  --body-glow-1: rgba(0, 255, 156, 0.07);
+  --body-glow-2: rgba(182, 255, 59, 0.05);
+  --card-deep-a: rgba(8, 26, 17, 0.92);
+  --card-deep-b: rgba(3, 10, 7, 0.95);
+  --table-head-bg: rgba(6, 20, 13, 0.97);
+  --gold-border: rgba(182, 255, 59, 0.18);
+  --chip-a: rgba(0, 255, 156, 0.2);
+  --chip-b: rgba(0, 194, 168, 0.18);
+}
+
+/* ------------------------------------------------------------
+   4) MILITECH — индустриальный графит, жёлтый и оранжевый
+   ------------------------------------------------------------ */
+html[data-theme="militech"] {
+  color-scheme: dark;
+  --bg-deep: #0d0c08;
+  --bg-surface: rgba(26, 23, 14, 0.94);
+  --bg-glass: rgba(40, 35, 19, 0.55);
+  --bg-glass-hover: rgba(54, 46, 24, 0.72);
+  --bg-card-glass: rgba(30, 26, 15, 0.62);
+  --border-glass: rgba(255, 240, 190, 0.08);
+  --border-glass-hover: rgba(255, 212, 0, 0.28);
+  --text-primary: #f6f1df;
+  --text-secondary: rgba(246, 241, 223, 0.56);
+  --text-muted: rgba(246, 241, 223, 0.3);
+  --cyan: #ffd400;
+  --cyan-glow: rgba(255, 212, 0, 0.28);
+  --rose: #ff4a2e;
+  --rose-glow: rgba(255, 74, 46, 0.28);
+  --gold: #ffd400;
+  --green: #9ee54a;
+  --violet: #ff7a1a;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --wf-gold: #ffd400;
+  --wf-gold-dim: #a68a00;
+  --wf-gold-glow: rgba(255, 212, 0, 0.28);
+  --neon-cyan: #ff7a1a;
+  --neon-cyan-glow: rgba(255, 122, 26, 0.3);
+  --neon-magenta: #ff4a2e;
+  --neon-magenta-glow: rgba(255, 74, 46, 0.3);
+  --accent-soft: rgba(255, 212, 0, 0.11);
+  --accent-softer: rgba(255, 212, 0, 0.05);
+  --accent-border: rgba(255, 212, 0, 0.22);
+  --grid-line: rgba(255, 212, 0, 0.018);
+  --grid-line-strong: rgba(255, 122, 26, 0.025);
+  --primary-2: #ff7a1a;
+  --sidebar-top: rgba(20, 18, 10, 0.97);
+  --sidebar-bottom: rgba(10, 9, 5, 0.96);
+  --body-glow-1: rgba(255, 212, 0, 0.06);
+  --body-glow-2: rgba(255, 122, 26, 0.05);
+  --card-deep-a: rgba(34, 29, 16, 0.92);
+  --card-deep-b: rgba(14, 12, 6, 0.95);
+  --table-head-bg: rgba(24, 21, 11, 0.97);
+  --gold-border: rgba(255, 212, 0, 0.18);
+  --chip-a: rgba(255, 212, 0, 0.2);
+  --chip-b: rgba(255, 122, 26, 0.18);
+}
+
+/* ------------------------------------------------------------
+   5) OROKIN — светлая слоновая кость, золото и бирюза
+   ------------------------------------------------------------ */
+html[data-theme="orokin"] {
+  color-scheme: light;
+  --bg-deep: #efe6d2;
+  --bg-surface: rgba(255, 250, 240, 0.96);
+  --bg-glass: rgba(255, 250, 239, 0.72);
+  --bg-glass-hover: rgba(255, 253, 247, 0.92);
+  --bg-card-glass: rgba(255, 252, 245, 0.82);
+  --border-glass: rgba(90, 64, 20, 0.15);
+  --border-glass-hover: rgba(166, 124, 31, 0.4);
+  --text-primary: #2a2114;
+  --text-secondary: rgba(42, 33, 20, 0.62);
+  --text-muted: rgba(42, 33, 20, 0.4);
+  --cyan: #8a6414;
+  --cyan-glow: rgba(166, 124, 31, 0.22);
+  --rose: #b23a48;
+  --rose-glow: rgba(178, 58, 72, 0.22);
+  --gold: #b8860b;
+  --green: #2e7d4f;
+  --violet: #4a7f8c;
+  --shadow: 0 8px 32px rgba(90, 64, 20, 0.14);
+  --wf-gold: #7a5710;
+  --wf-gold-dim: #8a6414;
+  --wf-gold-glow: rgba(184, 134, 11, 0.22);
+  --neon-cyan: #4a7f8c;
+  --neon-cyan-glow: rgba(74, 127, 140, 0.22);
+  --neon-magenta: #b23a48;
+  --neon-magenta-glow: rgba(178, 58, 72, 0.2);
+  --accent-soft: rgba(166, 124, 31, 0.12);
+  --accent-softer: rgba(166, 124, 31, 0.06);
+  --accent-border: rgba(166, 124, 31, 0.25);
+  --grid-line: rgba(90, 64, 20, 0.05);
+  --grid-line-strong: rgba(166, 124, 31, 0.07);
+  --primary-2: #4a7f8c;
+  --sidebar-top: rgba(255, 251, 243, 0.97);
+  --sidebar-bottom: rgba(244, 236, 219, 0.96);
+  --body-glow-1: rgba(184, 134, 11, 0.08);
+  --body-glow-2: rgba(74, 127, 140, 0.07);
+  --card-deep-a: rgba(255, 253, 248, 0.95);
+  --card-deep-b: rgba(248, 242, 228, 0.95);
+  --table-head-bg: rgba(255, 251, 243, 0.97);
+  --gold-border: rgba(166, 124, 31, 0.25);
+  --chip-a: rgba(166, 124, 31, 0.16);
+  --chip-b: rgba(74, 127, 140, 0.16);
+}
+
+/* ------------------------------------------------------------
+   6) GRINEER — ржавый металл, оранжевый и латунь
+   ------------------------------------------------------------ */
+html[data-theme="grineer"] {
+  color-scheme: dark;
+  --bg-deep: #120b08;
+  --bg-surface: rgba(30, 20, 14, 0.94);
+  --bg-glass: rgba(44, 28, 18, 0.55);
+  --bg-glass-hover: rgba(58, 36, 22, 0.72);
+  --bg-card-glass: rgba(34, 22, 16, 0.62);
+  --border-glass: rgba(255, 235, 220, 0.07);
+  --border-glass-hover: rgba(255, 122, 26, 0.28);
+  --text-primary: #f3e6da;
+  --text-secondary: rgba(243, 230, 218, 0.58);
+  --text-muted: rgba(243, 230, 218, 0.32);
+  --cyan: #ff7a1a;
+  --cyan-glow: rgba(255, 122, 26, 0.28);
+  --rose: #e03b2f;
+  --rose-glow: rgba(224, 59, 47, 0.28);
+  --gold: #d9a441;
+  --green: #7ea83f;
+  --violet: #c9a227;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --wf-gold: #d9a441;
+  --wf-gold-dim: #8a6a24;
+  --wf-gold-glow: rgba(217, 164, 65, 0.28);
+  --neon-cyan: #ff7a1a;
+  --neon-cyan-glow: rgba(255, 122, 26, 0.3);
+  --neon-magenta: #e03b2f;
+  --neon-magenta-glow: rgba(224, 59, 47, 0.3);
+  --accent-soft: rgba(255, 122, 26, 0.11);
+  --accent-softer: rgba(255, 122, 26, 0.05);
+  --accent-border: rgba(255, 122, 26, 0.22);
+  --grid-line: rgba(255, 122, 26, 0.018);
+  --grid-line-strong: rgba(217, 164, 65, 0.025);
+  --primary-2: #c9a227;
+  --sidebar-top: rgba(22, 14, 9, 0.97);
+  --sidebar-bottom: rgba(11, 7, 5, 0.96);
+  --body-glow-1: rgba(255, 122, 26, 0.07);
+  --body-glow-2: rgba(217, 164, 65, 0.05);
+  --card-deep-a: rgba(38, 24, 16, 0.92);
+  --card-deep-b: rgba(16, 10, 7, 0.95);
+  --table-head-bg: rgba(28, 18, 12, 0.97);
+  --gold-border: rgba(217, 164, 65, 0.2);
+  --chip-a: rgba(255, 122, 26, 0.2);
+  --chip-b: rgba(217, 164, 65, 0.18);
+}
+
+/* ------------------------------------------------------------
+   7) CORPUS — тёмный космос, лёд и янтарь
+   ------------------------------------------------------------ */
+html[data-theme="corpus"] {
+  color-scheme: dark;
+  --bg-deep: #050b14;
+  --bg-surface: rgba(10, 20, 34, 0.94);
+  --bg-glass: rgba(16, 30, 48, 0.55);
+  --bg-glass-hover: rgba(22, 40, 62, 0.72);
+  --bg-card-glass: rgba(12, 24, 40, 0.62);
+  --border-glass: rgba(210, 235, 255, 0.08);
+  --border-glass-hover: rgba(79, 209, 255, 0.28);
+  --text-primary: #e6f4ff;
+  --text-secondary: rgba(230, 244, 255, 0.56);
+  --text-muted: rgba(230, 244, 255, 0.3);
+  --cyan: #4fd1ff;
+  --cyan-glow: rgba(79, 209, 255, 0.26);
+  --rose: #ff4d6d;
+  --rose-glow: rgba(255, 77, 109, 0.26);
+  --gold: #ffb020;
+  --green: #38e0a0;
+  --violet: #2f6fed;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --wf-gold: #ffb020;
+  --wf-gold-dim: #9a6a12;
+  --wf-gold-glow: rgba(255, 176, 32, 0.28);
+  --neon-cyan: #4fd1ff;
+  --neon-cyan-glow: rgba(79, 209, 255, 0.3);
+  --neon-magenta: #ff8a3d;
+  --neon-magenta-glow: rgba(255, 138, 61, 0.3);
+  --accent-soft: rgba(79, 209, 255, 0.1);
+  --accent-softer: rgba(79, 209, 255, 0.05);
+  --accent-border: rgba(79, 209, 255, 0.22);
+  --grid-line: rgba(79, 209, 255, 0.018);
+  --grid-line-strong: rgba(79, 209, 255, 0.025);
+  --primary-2: #2f6fed;
+  --sidebar-top: rgba(7, 15, 26, 0.97);
+  --sidebar-bottom: rgba(3, 7, 13, 0.96);
+  --body-glow-1: rgba(79, 209, 255, 0.07);
+  --body-glow-2: rgba(255, 176, 32, 0.05);
+  --card-deep-a: rgba(14, 28, 46, 0.92);
+  --card-deep-b: rgba(5, 10, 18, 0.95);
+  --table-head-bg: rgba(9, 18, 31, 0.97);
+  --gold-border: rgba(255, 176, 32, 0.18);
+  --chip-a: rgba(79, 209, 255, 0.2);
+  --chip-b: rgba(47, 111, 237, 0.18);
+}
+
+/* ------------------------------------------------------------
+   8) INFESTED — токсичная фиолетовая плоть и кислота
+   ------------------------------------------------------------ */
+html[data-theme="infested"] {
+  color-scheme: dark;
+  --bg-deep: #0a0610;
+  --bg-surface: rgba(22, 12, 30, 0.94);
+  --bg-glass: rgba(32, 16, 44, 0.55);
+  --bg-glass-hover: rgba(44, 22, 60, 0.72);
+  --bg-card-glass: rgba(25, 13, 35, 0.62);
+  --border-glass: rgba(230, 200, 255, 0.08);
+  --border-glass-hover: rgba(157, 255, 0, 0.28);
+  --text-primary: #f1e8ff;
+  --text-secondary: rgba(241, 232, 255, 0.56);
+  --text-muted: rgba(241, 232, 255, 0.3);
+  --cyan: #9dff00;
+  --cyan-glow: rgba(157, 255, 0, 0.25);
+  --rose: #ff3d81;
+  --rose-glow: rgba(255, 61, 129, 0.28);
+  --gold: #d4ff3f;
+  --green: #9dff00;
+  --violet: #b14cff;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+  --wf-gold: #d4ff3f;
+  --wf-gold-dim: #6f8f1a;
+  --wf-gold-glow: rgba(212, 255, 63, 0.28);
+  --neon-cyan: #9dff00;
+  --neon-cyan-glow: rgba(157, 255, 0, 0.3);
+  --neon-magenta: #b14cff;
+  --neon-magenta-glow: rgba(177, 76, 255, 0.3);
+  --accent-soft: rgba(157, 255, 0, 0.1);
+  --accent-softer: rgba(157, 255, 0, 0.05);
+  --accent-border: rgba(157, 255, 0, 0.22);
+  --grid-line: rgba(177, 76, 255, 0.02);
+  --grid-line-strong: rgba(157, 255, 0, 0.025);
+  --primary-2: #5f9e00;
+  --sidebar-top: rgba(16, 8, 23, 0.97);
+  --sidebar-bottom: rgba(7, 4, 11, 0.96);
+  --body-glow-1: rgba(157, 255, 0, 0.06);
+  --body-glow-2: rgba(177, 76, 255, 0.07);
+  --card-deep-a: rgba(28, 14, 39, 0.92);
+  --card-deep-b: rgba(10, 6, 16, 0.95);
+  --table-head-bg: rgba(20, 11, 28, 0.97);
+  --gold-border: rgba(212, 255, 63, 0.18);
+  --chip-a: rgba(157, 255, 0, 0.2);
+  --chip-b: rgba(177, 76, 255, 0.18);
+}
+
+/* ============================================================
+   Переменные темы → компоненты
+   (перекрываем хардкод из style.css, чтобы темы менялись целиком)
+   ============================================================ */
+body {
+  background: var(--bg-deep);
+  background-image:
+    radial-gradient(ellipse at 20% 50%, var(--body-glow-1) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 50%, var(--body-glow-2) 0%, transparent 60%);
+  color: var(--text-primary);
+}
+
+/* Сетки/сканлайны */
+.content::after {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+}
+body::before {
+  background-image:
+    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px);
+}
+
+/* Сайдбар и «глубокие» карточки */
+.sidebar { background: linear-gradient(180deg, var(--sidebar-top), var(--sidebar-bottom)) !important; }
+.card.bg-dark { background: linear-gradient(160deg, var(--card-deep-a), var(--card-deep-b)) !important; }
+
+/* Активные элементы */
+.sidebar .nav-link.active { background: linear-gradient(90deg, var(--accent-soft), transparent 80%); }
+.table-dark tbody tr:hover,
+.table tbody tr:hover,
+.search-item:hover,
+.user-picker-item:hover,
+.user-picker-item.active { background: var(--accent-softer); }
+.list-group-item.active { background: var(--accent-soft); }
+.btn-primary { background: linear-gradient(135deg, var(--cyan), var(--primary-2)); }
+.btn-primary:hover { background: linear-gradient(135deg, var(--cyan), var(--primary-2)); filter: brightness(1.1); }
+.lvl-chip { background: linear-gradient(135deg, var(--chip-a), var(--chip-b)); }
+.table-ordis thead th { background: var(--table-head-bg); }
+
+/* Формы, модалки, прогресс */
+.form-control, .form-select { border-color: var(--accent-border) !important; }
+.modal-header { border-bottom: 1px solid var(--gold-border) !important; }
+.modal-footer { border-top: 1px solid var(--gold-border) !important; }
+.progress { border-color: var(--gold-border); }
+.badge.bg-secondary { background: var(--bg-glass) !important; color: var(--text-secondary) !important; }
+
+/* Таблицы: подстраиваем Bootstrap-«тёмные» таблицы под палитру темы */
+html[data-theme] .table-dark {
+  --bs-table-color: var(--text-primary);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--border-glass);
+  --bs-table-striped-bg: var(--accent-softer);
+  --bs-table-striped-color: var(--text-primary);
+  --bs-table-hover-bg: var(--accent-softer);
+  --bs-table-hover-color: var(--text-primary);
+  --bs-table-active-bg: var(--accent-soft);
+  --bs-table-active-color: var(--text-primary);
+  color: var(--text-primary);
+}
+html[data-theme] .table-dark > :not(caption) > * > * {
+  background-color: transparent;
+  color: var(--text-primary);
+  border-color: var(--border-glass);
+}
+html[data-theme] .table-dark tbody tr:hover > * { background-color: var(--accent-softer); }
+
+/* Светлая тема: навбар и «чёрные» плашки не должны оставаться тёмными */
+html[data-theme="orokin"] .navbar-dark .navbar-brand,
+html[data-theme="orokin"] .navbar-dark .navbar-text,
+html[data-theme="orokin"] .navbar-dark .nav-link { color: var(--text-primary); }
+
+/* Светлая тема: модалки и редакторы с инлайн-тёмным фоном */
+html[data-theme="orokin"] .modal-content {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-glass) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme="orokin"] textarea.form-control,
+html[data-theme="orokin"] .modal-content textarea {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-glass) !important;
+}
+html[data-theme="orokin"] .qb-card,
+html[data-theme="orokin"] .modal-content .card {
+  background: var(--bg-card-glass) !important;
+  border-color: var(--border-glass) !important;
+}
+html[data-theme="orokin"] .ann-content,
+html[data-theme="orokin"] .rules-content { color: var(--text-primary); }
+html[data-theme="orokin"] .ann-content strong,
+html[data-theme="orokin"] .rules-content strong { color: var(--text-primary); }
+html[data-theme="orokin"] .rules-content td {
+  background: transparent !important;
+  border-color: var(--border-glass) !important;
+  color: var(--text-primary);
+}
+html[data-theme="orokin"] .btn-primary,
+html[data-theme="orokin"] .btn-outline-primary:hover {
+  color: #fff !important;
+}
+
+/* Тёмные темы: модалки тоже в палитре темы */
+html:not([data-theme="orokin"]) .modal-content {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-glass) !important;
+}
+
+/* Плашки bg-black в журналах/логах — в цвет темы */
+.bg-black { background: var(--card-deep-b) !important; color: var(--text-primary) !important; }
+.bg-black code, .bg-black pre { color: var(--text-primary); }
+
+/* Аврора на странице входа */
+.login-page::before { background: radial-gradient(circle, var(--body-glow-1), transparent 70%); }
+.login-page::after { background: radial-gradient(circle, var(--body-glow-2), transparent 70%); }
+
+/* ============================================================
+   Переключатель тем
+   ============================================================ */
+.theme-dock {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.theme-dock #themeToggle {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  clip-path: none !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-glass-hover) !important;
+  color: var(--cyan) !important;
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.theme-dock #themeToggle:hover,
+.theme-dock #themeToggle.active {
+  color: var(--cyan) !important;
+  border-color: var(--cyan) !important;
+  box-shadow: 0 0 24px var(--cyan-glow), var(--shadow);
+  transform: translateY(-2px);
+}
+.theme-dock #themeToggle i { font-size: 1.05rem; }
+
+.theme-panel {
+  display: none;
+  width: 312px;
+  max-width: calc(100vw - 32px);
+  max-height: min(70vh, 580px);
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-glass);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+}
+.theme-panel.open { display: block; animation: themePanelIn 0.18s ease; }
+@keyframes themePanelIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.theme-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 8px;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.theme-panel-head i { color: var(--cyan); margin-right: 6px; }
+.theme-panel-close {
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.theme-panel-close:hover { background: var(--bg-glass); color: var(--text-primary); }
+
+.theme-group-label {
+  padding: 10px 6px 5px;
+  color: var(--text-muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px;
+  margin-bottom: 2px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-primary);
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.theme-option:hover { background: var(--bg-glass); }
+.theme-option.active {
+  border-color: var(--cyan);
+  background: var(--accent-soft);
+  box-shadow: 0 0 14px var(--cyan-glow);
+}
+.theme-dots { display: flex; gap: 3px; flex-shrink: 0; }
+.theme-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.theme-option .t-name { display: block; font-size: 0.79rem; font-weight: 600; line-height: 1.2; }
+.theme-option .t-desc { display: block; font-size: 0.65rem; color: var(--text-muted); line-height: 1.3; }
+.theme-option .t-check {
+  margin-left: auto;
+  color: var(--cyan);
+  opacity: 0;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+.theme-option.active .t-check { opacity: 1; }
+
+@media (max-width: 575.98px) {
+  .theme-dock { right: 12px; bottom: 12px; }
+  .theme-panel { width: calc(100vw - 24px); max-height: 66vh; }
+}

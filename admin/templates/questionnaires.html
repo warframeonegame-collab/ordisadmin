@@ -134,15 +134,15 @@
 {% block scripts %}
 <style>
 .q-count-badge {
-  background: rgba(0, 212, 255, 0.12);
-  border: 1px solid rgba(0, 212, 255, 0.35);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
   color: var(--cyan);
   padding: 8px 14px;
   border-radius: 999px;
   font-weight: 600;
 }
 .q-search-card {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.08), rgba(0, 212, 255, 0.04));
+  background: linear-gradient(135deg, var(--accent-softer), transparent);
 }
 .q-search-wrap { position: relative; }
 .q-search-icon {
@@ -194,8 +194,8 @@
   width: 54px; height: 54px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgba(0, 212, 255, 0.35);
-  box-shadow: 0 0 18px rgba(0, 212, 255, 0.15);
+  border: 2px solid var(--accent-border);
+  box-shadow: 0 0 18px var(--accent-soft);
   flex-shrink: 0;
 }
 .q-name {
@@ -347,7 +347,7 @@
   color: var(--text-primary);
 }
 .q-pagination button.active {
-  background: rgba(0, 212, 255, 0.15);
+  background: var(--accent-soft);
   border-color: var(--cyan);
   color: var(--cyan);
 }

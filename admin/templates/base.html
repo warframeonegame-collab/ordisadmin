@@ -16,12 +16,149 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/themes.css') }}" rel="stylesheet">
+    <script>
+        // Тему применяем до отрисовки, чтобы не было вспышки.
+        (function () {
+            try {
+                var saved = localStorage.getItem('theme') || 'night-city';
+                if (saved === 'dark') saved = 'night-city';
+                if (saved === 'light') saved = 'orokin';
+                var modes = {
+                    'night-city': 'dark', 'arasaka': 'dark', 'netrunner': 'dark', 'militech': 'dark',
+                    'orokin': 'light', 'grineer': 'dark', 'corpus': 'dark', 'infested': 'dark'
+                };
+                if (!modes[saved]) saved = 'night-city';
+                document.documentElement.setAttribute('data-theme', saved);
+                document.documentElement.setAttribute('data-bs-theme', modes[saved]);
+            } catch (e) {}
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
-<body data-bs-theme="dark">
-    <button id="themeToggle" class="btn btn-sm position-fixed" style="bottom:20px;right:20px;z-index:9999;border-radius:50%;width:44px;height:44px;" onclick="toggleTheme()" title="Сменить тему">
-        <i id="themeIcon" class="fas fa-moon"></i>
-    </button>
+<body>
+    <div class="theme-dock">
+        <div id="themePanel" class="theme-panel" role="dialog" aria-label="Темы оформления">
+            <div class="theme-panel-head">
+                <span><i class="fas fa-palette"></i>Тема оформления</span>
+                <button type="button" class="theme-panel-close" onclick="toggleThemePanel(false)" aria-label="Закрыть">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="theme-group-label">Cyberpunk</div>
+
+            <button type="button" class="theme-option" data-theme="night-city" onclick="applyTheme('night-city')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#00d4ff"></span>
+                    <span class="theme-dot" style="background:#ff0044"></span>
+                    <span class="theme-dot" style="background:#f0c96a"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Night City</span>
+                    <span class="t-desc">Неон: циан + маджента</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="arasaka" onclick="applyTheme('arasaka')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#ff2d4a"></span>
+                    <span class="theme-dot" style="background:#f5b544"></span>
+                    <span class="theme-dot" style="background:#140a0c"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Arasaka</span>
+                    <span class="t-desc">Корпоративный алый + золото</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="netrunner" onclick="applyTheme('netrunner')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#00ff9c"></span>
+                    <span class="theme-dot" style="background:#b6ff3b"></span>
+                    <span class="theme-dot" style="background:#03110a"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Netrunner</span>
+                    <span class="t-desc">Терминал: кислотный зелёный</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="militech" onclick="applyTheme('militech')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#ffd400"></span>
+                    <span class="theme-dot" style="background:#ff7a1a"></span>
+                    <span class="theme-dot" style="background:#0d0c08"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Militech</span>
+                    <span class="t-desc">Индустрия: жёлтый + оранжевый</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <div class="theme-group-label">Warframe</div>
+
+            <button type="button" class="theme-option" data-theme="orokin" onclick="applyTheme('orokin')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#b8860b"></span>
+                    <span class="theme-dot" style="background:#4a7f8c"></span>
+                    <span class="theme-dot" style="background:#efe6d2"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Orokin</span>
+                    <span class="t-desc">Светлая: слоновая кость и золото</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="grineer" onclick="applyTheme('grineer')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#ff7a1a"></span>
+                    <span class="theme-dot" style="background:#d9a441"></span>
+                    <span class="theme-dot" style="background:#120b08"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Grineer</span>
+                    <span class="t-desc">Ржавчина: оранжевый и латунь</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="corpus" onclick="applyTheme('corpus')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#4fd1ff"></span>
+                    <span class="theme-dot" style="background:#ffb020"></span>
+                    <span class="theme-dot" style="background:#050b14"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Corpus</span>
+                    <span class="t-desc">Космос: лёд и янтарь</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="infested" onclick="applyTheme('infested')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#9dff00"></span>
+                    <span class="theme-dot" style="background:#b14cff"></span>
+                    <span class="theme-dot" style="background:#0a0610"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Infested</span>
+                    <span class="t-desc">Токсик: кислота и фиолет</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+        </div>
+
+        <button id="themeToggle" class="btn btn-sm" onclick="toggleThemePanel()" title="Темы оформления" aria-label="Темы оформления">
+            <i class="fas fa-palette"></i>
+        </button>
+    </div>
     {% if session.get('user_id') %}
     <div class="mobile-header d-lg-none">
         <button class="btn btn-sm" id="sidebarToggle" onclick="toggleSidebar()">
@@ -38,7 +175,7 @@
     <nav class="navbar navbar-dark sidebar" id="sidebar">
         <div class="d-flex flex-column w-100">
             <a href="{{ url_for('dashboard') }}" class="navbar-brand d-flex flex-column align-items-center py-3" style="gap: 8px; text-decoration: none;">
-                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="AP" style="width: 56px; height: 56px; border-radius: 50%; object-fit: contain; box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="AP" style="width: 56px; height: 56px; border-radius: 50%; object-fit: contain; box-shadow: 0 0 30px var(--cyan-glow);">
                 <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-primary); letter-spacing: 1.5px; text-transform: uppercase; line-height: 1.2;">Arasaka Plaza</div>
             </a>
             
@@ -347,7 +484,7 @@
                      ? '<span class="up-badge">активный</span>'
                      : (user.in_db === false ? '<span class="up-badge">Discord</span>' : '');
                  return `<button type="button" class="user-picker-item" data-index="${index}">
-                     <span class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;background:rgba(0,212,255,.12);color:var(--cyan);font-weight:700;font-size:.75rem;flex-shrink:0;">${escapeHtml(initial)}</span>
+                     <span class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;background:var(--accent-soft);color:var(--cyan);font-weight:700;font-size:.75rem;flex-shrink:0;">${escapeHtml(initial)}</span>
                      <span class="flex-grow-1">
                          <span class="up-name d-block">${escapeHtml(nick)} <span class="text-muted" style="font-weight:500;">(${escapeHtml(user.id)})</span></span>
                          <span class="up-meta">${escapeHtml(meta.join(' • '))}</span>
@@ -443,20 +580,65 @@
          return controller;
      }
 
-     (function() {
-         const savedTheme = localStorage.getItem('theme') || 'dark';
-         document.body.setAttribute('data-bs-theme', savedTheme);
-         const icon = document.getElementById('themeIcon');
-         if (icon) icon.className = savedTheme === 'dark' ? 'fas fa-moon' : 'fas fa-sun';
-     })();
-     
-     function toggleTheme() {
-         const body = document.body, current = body.getAttribute('data-bs-theme')||'dark', next = current==='dark'?'light':'dark';
-         localStorage.setItem('theme', next);
-         body.setAttribute('data-bs-theme', next);
-         const icon = document.getElementById('themeIcon');
-         if (icon) icon.className = next === 'dark' ? 'fas fa-moon' : 'fas fa-sun';
+     // ==================== ТЕМЫ ОФОРМЛЕНИЯ ====================
+     const THEME_META = {
+         'night-city': { mode: 'dark',  color: '#08080e' },
+         'arasaka':    { mode: 'dark',  color: '#0b0709' },
+         'netrunner':  { mode: 'dark',  color: '#030a06' },
+         'militech':   { mode: 'dark',  color: '#0d0c08' },
+         'orokin':     { mode: 'light', color: '#efe6d2' },
+         'grineer':    { mode: 'dark',  color: '#120b08' },
+         'corpus':     { mode: 'dark',  color: '#050b14' },
+         'infested':   { mode: 'dark',  color: '#0a0610' }
+     };
+
+     function applyTheme(name, options) {
+         if (!name || !THEME_META[name]) name = 'night-city';
+         const meta = THEME_META[name];
+         const html = document.documentElement;
+
+         html.setAttribute('data-theme', name);
+         html.setAttribute('data-bs-theme', meta.mode);
+
+         const themeColor = document.querySelector('meta[name="theme-color"]');
+         if (themeColor) themeColor.setAttribute('content', meta.color);
+
+         if (!options || options.persist !== false) {
+             try { localStorage.setItem('theme', name); } catch (e) {}
+         }
+
+         document.querySelectorAll('.theme-option').forEach(function (el) {
+             el.classList.toggle('active', el.dataset.theme === name);
+         });
      }
+
+     function toggleThemePanel(force) {
+         const panel = document.getElementById('themePanel');
+         if (!panel) return;
+         const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
+         panel.classList.toggle('open', open);
+         document.getElementById('themeToggle')?.classList.toggle('active', open);
+     }
+
+     (function initTheme() {
+         let saved = null;
+         try { saved = localStorage.getItem('theme'); } catch (e) {}
+         if (saved === 'dark') saved = 'night-city';
+         if (saved === 'light') saved = 'orokin';
+         if (!saved || !THEME_META[saved]) saved = 'night-city';
+         applyTheme(saved, { persist: false });
+
+         document.addEventListener('click', function (e) {
+             const panel = document.getElementById('themePanel');
+             const toggle = document.getElementById('themeToggle');
+             if (!panel || !panel.classList.contains('open')) return;
+             if (panel.contains(e.target) || (toggle && toggle.contains(e.target))) return;
+             toggleThemePanel(false);
+         });
+         document.addEventListener('keydown', function (e) {
+             if (e.key === 'Escape') toggleThemePanel(false);
+         });
+     })();
 
      function toggleSidebar() {
          document.getElementById('sidebar')?.classList.toggle('sidebar-open');

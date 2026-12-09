@@ -308,13 +308,20 @@ function animateCount(el, duration = 1200) {
 document.querySelectorAll('[data-countup]').forEach(animateCount);
 
 // ========== ГРАФИКИ (Chart.js) ==========
+function cssVar(name, fallback) {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return value || fallback;
+}
 const CHART_COLORS = {
-    cyan: '#00d4ff', violet: '#7c4dff', gold: '#f0b429',
-    rose: '#ff0044', green: '#00e676',
+    cyan: cssVar('--cyan', '#00d4ff'),
+    violet: cssVar('--violet', '#7c4dff'),
+    gold: cssVar('--gold', '#f0b429'),
+    rose: cssVar('--rose', '#ff0044'),
+    green: cssVar('--green', '#00e676'),
     grid: 'rgba(255,255,255,0.06)',
     text: 'rgba(238,242,248,0.7)',
 };
-if (document.body.getAttribute('data-bs-theme') === 'light') {
+if (document.documentElement.getAttribute('data-bs-theme') === 'light') {
     CHART_COLORS.grid = 'rgba(0,0,0,0.08)';
     CHART_COLORS.text = 'rgba(10,10,20,0.6)';
 }
@@ -336,8 +343,8 @@ async function loadCharts() {
                 labels: top.map(m => m.nickname.length > 12 ? m.nickname.slice(0, 12) + '…' : m.nickname),
                 datasets: [{
                     data: top.map(m => m.xp),
-                    backgroundColor: 'rgba(0, 212, 255, 0.35)',
-                    borderColor: '#00d4ff',
+                    backgroundColor: CHART_COLORS.cyan + '59',
+                    borderColor: CHART_COLORS.cyan,
                     borderWidth: 1.5,
                     borderRadius: 6,
                 }]
