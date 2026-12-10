@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c0609"/>
+      <stop offset="0.5" stop-color="#1c0c11"/>
+      <stop offset="1" stop-color="#2c1018"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.34" r="0.4">
+      <stop offset="0" stop-color="#ff2d4a" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#c81f36" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#c81f36" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gold" cx="0.82" cy="0.12" r="0.4">
+      <stop offset="0" stop-color="#f5b544" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#f5b544" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tower" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e1014"/>
+      <stop offset="1" stop-color="#0c0609"/>
+    </linearGradient>
+    <linearGradient id="refl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c1018" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#050304" stop-opacity="0.95"/>
+    </linearGradient>
+    <pattern id="mega" width="44" height="30" patternUnits="userSpaceOnUse">
+      <rect x="4" y="6" width="22" height="3" fill="#ff2d4a" opacity="0.45"/>
+      <rect x="4" y="16" width="12" height="2" fill="#f5b544" opacity="0.4"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#sun)"/>
+  <rect width="1920" height="1080" fill="url(#gold)"/>
+
+  <!-- диск корпоративного солнца -->
+  <circle cx="960" cy="360" r="210" fill="#ff2d4a" opacity="0.1"/>
+  <circle cx="960" cy="360" r="130" fill="#ff2d4a" opacity="0.08"/>
+  <circle cx="960" cy="360" r="86" fill="none" stroke="#ff2d4a" stroke-width="1.5" opacity="0.3"/>
+
+  <!-- боковые башни -->
+  <g fill="#140a0e">
+    <rect x="60" y="330" width="230" height="750"/>
+    <rect x="290" y="470" width="150" height="610"/>
+    <rect x="1480" y="430" width="170" height="650"/>
+    <rect x="1650" y="300" width="270" height="780"/>
+  </g>
+  <g opacity="0.7" fill="url(#mega)">
+    <rect x="60" y="330" width="230" height="750"/>
+    <rect x="290" y="470" width="150" height="610"/>
+    <rect x="1480" y="430" width="170" height="650"/>
+    <rect x="1650" y="300" width="270" height="780"/>
+  </g>
+
+  <!-- центральный монолит -->
+  <g>
+    <rect x="760" y="240" width="400" height="840" fill="url(#tower)"/>
+    <rect x="760" y="240" width="400" height="840" fill="url(#mega)" opacity="0.72"/>
+    <path d="M760 240 L1160 240" stroke="#f5b544" stroke-width="2" opacity="0.55"/>
+    <path d="M760 240 L760 1080" stroke="#ff2d4a" stroke-width="1.5" opacity="0.5"/>
+    <path d="M1160 240 L1160 1080" stroke="#f5b544" stroke-width="1.5" opacity="0.45"/>
+    <rect x="930" y="150" width="60" height="90" fill="#140a0e"/>
+    <path d="M960 150 L960 90" stroke="#ff2d4a" stroke-width="2" opacity="0.5"/>
+    <circle cx="960" cy="86" r="4" fill="#ff2d4a" opacity="0.8"/>
+  </g>
+
+  <!-- золотые горизонтальные балки -->
+  <g stroke="#f5b544" stroke-width="1" opacity="0.35">
+    <path d="M0 610 L1920 610"/>
+    <path d="M0 840 L1920 840"/>
+    <path d="M0 960 L1920 960"/>
+  </g>
+
+  <!-- отражения и пол -->
+  <rect x="0" y="980" width="1920" height="100" fill="url(#refl)"/>
+  <g stroke="#ff2d4a" stroke-width="1" opacity="0.3">
+    <path d="M160 1080 L760 980"/>
+    <path d="M480 1080 L850 980"/>
+    <path d="M1440 1080 L1070 980"/>
+    <path d="M1760 1080 L1160 980"/>
+  </g>
+
+  <!-- частицы золота -->
+  <g fill="#f5b544" opacity="0.35">
+    <circle cx="420" cy="220" r="2"/>
+    <circle cx="560" cy="160" r="1.5"/>
+    <circle cx="1310" cy="200" r="2"/>
+    <circle cx="1240" cy="320" r="1.2"/>
+    <circle cx="700" cy="380" r="1.4"/>
+  </g>
+</svg>

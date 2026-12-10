@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a0f0a"/>
+      <stop offset="0.5" stop-color="#26150b"/>
+      <stop offset="1" stop-color="#170c07"/>
+    </linearGradient>
+    <radialGradient id="forge" cx="0.3" cy="0.78" r="0.42">
+      <stop offset="0" stop-color="#ff7a1a" stop-opacity="0.45"/>
+      <stop offset="0.5" stop-color="#ff7a1a" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lamp" cx="0.8" cy="0.1" r="0.4">
+      <stop offset="0" stop-color="#d9a441" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#d9a441" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="smoke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1608" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#0a0604" stop-opacity="0.9"/>
+    </linearGradient>
+    <pattern id="rivets" width="140" height="110" patternUnits="userSpaceOnUse">
+      <path d="M0 110 L140 110" stroke="#000" stroke-opacity="0.35" stroke-width="1"/>
+      <path d="M140 0 L140 110" stroke="#000" stroke-opacity="0.35" stroke-width="1"/>
+      <circle cx="12" cy="12" r="3" fill="#000" opacity="0.45"/>
+      <circle cx="128" cy="12" r="3" fill="#000" opacity="0.45"/>
+      <circle cx="12" cy="98" r="3" fill="#000" opacity="0.45"/>
+      <circle cx="128" cy="98" r="3" fill="#000" opacity="0.45"/>
+    </pattern>
+    <pattern id="rust" width="220" height="220" patternUnits="userSpaceOnUse">
+      <path d="M40 0 Q70 60 40 120 T30 220" stroke="#3a1d0b" stroke-width="10" opacity="0.25" fill="none"/>
+      <path d="M150 0 Q120 80 160 140 T140 220" stroke="#4a2409" stroke-width="6" opacity="0.2" fill="none"/>
+      <rect x="80" y="60" width="40" height="14" fill="#5a2c0b" opacity="0.15"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#forge)"/>
+  <rect width="1920" height="1080" fill="url(#lamp)"/>
+
+  <!-- стены из плит -->
+  <g>
+    <rect x="0" y="0" width="1920" height="1080" fill="url(#rivets)" opacity="0.5"/>
+    <rect x="0" y="0" width="1920" height="1080" fill="url(#rust)" opacity="0.6"/>
+  </g>
+
+  <!-- горизонтальные трубы -->
+  <g fill="#0b0705" stroke="#000" stroke-opacity="0.5">
+    <rect x="0" y="330" width="1920" height="46"/>
+    <rect x="0" y="392" width="1920" height="26"/>
+    <rect x="0" y="150" width="1920" height="20" opacity="0.7"/>
+  </g>
+  <g stroke="#d9a441" stroke-width="1" opacity="0.26">
+    <path d="M0 346 L1920 346"/>
+    <path d="M0 360 L1920 360"/>
+  </g>
+
+  <!-- вертикальные опоры -->
+  <g fill="#0d0806">
+    <rect x="180" y="0" width="64" height="1080"/>
+    <rect x="820" y="0" width="52" height="1080"/>
+    <rect x="1660" y="0" width="70" height="1080"/>
+  </g>
+
+  <!-- большой патрубок слева -->
+  <g fill="#0a0605" stroke="#2a1608" stroke-width="3">
+    <rect x="-40" y="600" width="300" height="110" rx="40"/>
+    <circle cx="250" cy="655" r="70"/>
+    <circle cx="250" cy="655" r="42" fill="#1a0e07" stroke="#d9a441" stroke-opacity="0.2"/>
+  </g>
+
+  <!-- клетка-конструкция справа -->
+  <g stroke="#1f1108" stroke-width="8" fill="none" opacity="0.9">
+    <path d="M1380 470 L1720 470 L1720 1080 L1380 1080 Z"/>
+    <path d="M1380 600 L1720 600"/>
+    <path d="M1380 730 L1720 730"/>
+    <path d="M1380 860 L1720 860"/>
+    <path d="M1470 470 L1470 1080"/>
+    <path d="M1560 470 L1560 1080"/>
+    <path d="M1650 470 L1650 1080"/>
+  </g>
+
+  <!-- дым и искры -->
+  <ellipse cx="560" cy="700" rx="320" ry="150" fill="url(#smoke)" opacity="0.5"/>
+  <ellipse cx="760" cy="820" rx="220" ry="120" fill="url(#smoke)" opacity="0.35"/>
+  <g fill="#ff7a1a" opacity="0.8">
+    <circle cx="520" cy="640" r="2"/>
+    <circle cx="600" cy="700" r="1.4"/>
+    <circle cx="680" cy="620" r="1.8"/>
+    <circle cx="440" cy="760" r="1.5"/>
+    <circle cx="740" cy="740" r="1.2"/>
+  </g>
+
+  <!-- нижняя тень -->
+  <rect x="0" y="940" width="1920" height="140" fill="#070403" opacity="0.62"/>
+</svg>

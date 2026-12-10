@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#08222b"/>
+      <stop offset="0.35" stop-color="#124653"/>
+      <stop offset="0.62" stop-color="#2a6b72"/>
+      <stop offset="0.82" stop-color="#9c7a85"/>
+      <stop offset="1" stop-color="#d98a9a"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.52" cy="0.6" r="0.32">
+      <stop offset="0" stop-color="#ffe6b0" stop-opacity="0.56"/>
+      <stop offset="0.5" stop-color="#f2d492" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#f2d492" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="teal" cx="0.2" cy="0.25" r="0.45">
+      <stop offset="0" stop-color="#5eead4" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <linearGradient id="island" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17424a"/>
+      <stop offset="1" stop-color="#0a2027"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a6b72" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#081a20" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#teal)"/>
+
+  <!-- солнце-кольцо -->
+  <g>
+    <circle cx="960" cy="640" r="230" fill="url(#sun)"/>
+    <circle cx="960" cy="640" r="150" fill="none" stroke="#f2d492" stroke-width="2" opacity="0.4"/>
+    <circle cx="960" cy="640" r="190" fill="none" stroke="#ffe6b0" stroke-width="1" opacity="0.2"/>
+  </g>
+
+  <!-- облака -->
+  <g filter="url(#blur)">
+    <ellipse cx="380" cy="480" rx="300" ry="60" fill="#ffb3c0" opacity="0.28"/>
+    <ellipse cx="1460" cy="420" rx="340" ry="70" fill="#f2d492" opacity="0.22"/>
+    <ellipse cx="1080" cy="560" rx="260" ry="46" fill="#ffd0d8" opacity="0.18"/>
+    <ellipse cx="620" cy="280" rx="260" ry="50" fill="#9fe8dc" opacity="0.16"/>
+    <ellipse cx="1560" cy="700" rx="300" ry="60" fill="#ffb3c0" opacity="0.2"/>
+  </g>
+
+  <!-- парящие острова -->
+  <g>
+    <path d="M220 660 L420 610 L560 650 L380 720 Z" fill="url(#island)"/>
+    <path d="M300 690 L340 820 L380 720 Z" fill="#0a2027"/>
+    <path d="M1370 600 L1580 560 L1710 610 L1520 670 Z" fill="url(#island)"/>
+    <path d="M1480 640 L1530 780 L1560 670 Z" fill="#0a2027"/>
+  </g>
+
+  <!-- золотые руины на островах -->
+  <g fill="none" stroke="#f2d492" stroke-width="2" opacity="0.5">
+    <path d="M320 650 L320 600 L360 580 L400 600 L400 650"/>
+    <path d="M340 650 L340 605 L380 590 L380 650"/>
+    <path d="M1450 620 L1450 570 L1490 550 L1530 570 L1530 620"/>
+    <path d="M1470 620 L1470 578 L1500 562 L1500 620"/>
+  </g>
+
+  <!-- птицы -->
+  <g fill="none" stroke="#0e3540" stroke-width="2" opacity="0.5">
+    <path d="M780 380 Q795 368 810 380 Q825 368 840 380"/>
+    <path d="M1140 340 Q1152 330 1164 340 Q1176 330 1188 340"/>
+    <path d="M980 300 Q990 292 1000 300 Q1010 292 1020 300"/>
+  </g>
+
+  <!-- вода / отражение -->
+  <rect x="0" y="840" width="1920" height="240" fill="url(#water)"/>
+  <g stroke="#ffe6b0" stroke-width="1.5" opacity="0.16">
+    <path d="M780 900 L1140 900"/>
+    <path d="M820 950 L1100 950"/>
+    <path d="M860 1000 L1060 1000"/>
+  </g>
+</svg>

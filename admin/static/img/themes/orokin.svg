@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="marble" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#f6efdf"/>
+      <stop offset="0.45" stop-color="#ede2cc"/>
+      <stop offset="0.78" stop-color="#e2d5bb"/>
+      <stop offset="1" stop-color="#d3c4a6"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.24" cy="0.16" r="0.42">
+      <stop offset="0" stop-color="#fff3cf" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#f0cf87" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#f0cf87" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="teal" cx="0.8" cy="0.75" r="0.5">
+      <stop offset="0" stop-color="#4a7f8c" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#4a7f8c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tower" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9ddc4" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#c9b993" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fb9b6" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6f9493" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#marble)"/>
+  <rect width="1920" height="1080" fill="url(#sun)"/>
+  <rect width="1920" height="1080" fill="url(#teal)"/>
+
+  <!-- дальние парящие башни -->
+  <g fill="url(#tower)" opacity="0.78">
+    <path d="M330 610 L370 320 L410 610 Z"/>
+    <path d="M300 610 L310 500 L330 610 Z"/>
+    <path d="M420 610 L440 480 L460 610 Z"/>
+    <path d="M1500 600 L1540 300 L1580 600 Z"/>
+    <path d="M1470 600 L1482 470 L1502 600 Z"/>
+    <path d="M1600 600 L1620 450 L1640 600 Z"/>
+  </g>
+
+  <!-- центральная церемониальная арка -->
+  <g fill="none" stroke="#b8860b" opacity="0.62">
+    <path d="M700 1080 L700 520 Q960 300 1220 520 L1220 1080" stroke-width="3"/>
+    <path d="M740 1080 L740 540 Q960 350 1180 540 L1180 1080" stroke-width="1.5" opacity="0.7"/>
+    <circle cx="960" cy="470" r="64" stroke-width="2"/>
+    <circle cx="960" cy="470" r="46" stroke-width="1"/>
+    <path d="M960 424 L960 406 M960 534 L960 552 M914 470 L896 470 M1024 470 L1042 470" stroke-width="2"/>
+  </g>
+
+  <!-- орнаментальные круги -->
+  <g fill="none" stroke="#c9a227" opacity="0.36">
+    <circle cx="260" cy="230" r="150" stroke-width="1.2"/>
+    <circle cx="260" cy="230" r="118" stroke-width="0.8"/>
+    <circle cx="1700" cy="320" r="190" stroke-width="1.2"/>
+    <circle cx="1700" cy="320" r="150" stroke-width="0.8"/>
+  </g>
+
+  <!-- филигранные дуги -->
+  <g fill="none" stroke="#b8860b" opacity="0.3" stroke-width="1.4">
+    <path d="M0 700 Q480 520 960 700 T1920 700"/>
+    <path d="M0 780 Q480 600 960 780 T1920 780"/>
+  </g>
+
+  <!-- пол и отражение -->
+  <rect x="0" y="880" width="1920" height="200" fill="url(#water)"/>
+  <g stroke="#b8860b" opacity="0.26" stroke-width="1">
+    <path d="M0 1000 L1920 1000"/>
+    <path d="M0 880 L1920 880"/>
+    <path d="M700 1080 L760 880"/>
+    <path d="M1220 1080 L1160 880"/>
+  </g>
+
+  <!-- золотая пыль -->
+  <g fill="#b8860b" opacity="0.3">
+    <circle cx="480" cy="300" r="2"/>
+    <circle cx="620" cy="200" r="1.4"/>
+    <circle cx="1380" cy="240" r="1.8"/>
+    <circle cx="1520" cy="420" r="1.2"/>
+    <circle cx="900" cy="250" r="1.5"/>
+  </g>
+</svg>

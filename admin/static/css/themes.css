@@ -395,8 +395,14 @@ html[data-theme="infested"] {
 body {
   background: var(--bg-deep);
   background-image:
+    linear-gradient(180deg, var(--bg-veil-1, transparent) 0%, var(--bg-veil-2, transparent) 100%),
+    var(--bg-art, none),
     radial-gradient(ellipse at 20% 50%, var(--body-glow-1) 0%, transparent 60%),
     radial-gradient(ellipse at 80% 50%, var(--body-glow-2) 0%, transparent 60%);
+  background-size: cover, cover, auto, auto;
+  background-position: center top, center top, center, center;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed, fixed, scroll, scroll;
   color: var(--text-primary);
 }
 
@@ -547,7 +553,7 @@ html:not([data-theme="orokin"]) .modal-content {
 
 .theme-panel {
   display: none;
-  width: 312px;
+  width: 344px;
   max-width: calc(100vw - 32px);
   max-height: min(76vh, 640px);
   overflow-y: auto;
@@ -640,6 +646,8 @@ html:not([data-theme="orokin"]) .modal-content {
 @media (max-width: 575.98px) {
   .theme-dock { right: 12px; bottom: 12px; }
   .theme-panel { width: calc(100vw - 24px); max-height: 70vh; }
+  .theme-option .theme-dots { display: none; }
+  .theme-option .theme-thumb { width: 40px; height: 26px; }
 }
 
 /* ============================================================
@@ -1043,3 +1051,85 @@ html[data-theme] .btn { border-radius: var(--btn-radius, 0); }
 html[data-theme="corpus"] .sidebar .nav-link.active,
 html[data-theme="duviri"] .sidebar .nav-link.active,
 html[data-theme="orokin"] .sidebar .nav-link.active { border-radius: 0 10px 10px 0; }
+
+/* ============================================================
+   ФОНОВЫЕ АРТЫ ТЕМ
+   У каждой палитры свой атмосферный фон по мотивам вселенной.
+   ============================================================ */
+html[data-theme="night-city"] {
+  --bg-art: url("../img/themes/night-city.svg");
+  --bg-veil-1: rgba(5, 6, 15, 0.12);
+  --bg-veil-2: rgba(5, 6, 15, 0.45);
+}
+html[data-theme="arasaka"] {
+  --bg-art: url("../img/themes/arasaka.svg");
+  --bg-veil-1: rgba(7, 4, 6, 0.1);
+  --bg-veil-2: rgba(7, 4, 6, 0.44);
+}
+html[data-theme="netrunner"] {
+  --bg-art: url("../img/themes/netrunner.svg");
+  --bg-veil-1: rgba(2, 10, 6, 0.14);
+  --bg-veil-2: rgba(2, 10, 6, 0.48);
+}
+html[data-theme="militech"] {
+  --bg-art: url("../img/themes/militech.svg");
+  --bg-veil-1: rgba(13, 12, 8, 0.12);
+  --bg-veil-2: rgba(13, 12, 8, 0.46);
+}
+html[data-theme="orokin"] {
+  --bg-art: url("../img/themes/orokin.svg");
+  --bg-veil-1: rgba(243, 235, 218, 0.1);
+  --bg-veil-2: rgba(243, 235, 218, 0.32);
+}
+html[data-theme="grineer"] {
+  --bg-art: url("../img/themes/grineer.svg");
+  --bg-veil-1: rgba(18, 11, 8, 0.13);
+  --bg-veil-2: rgba(18, 11, 8, 0.48);
+}
+html[data-theme="corpus"] {
+  --bg-art: url("../img/themes/corpus.svg");
+  --bg-veil-1: rgba(4, 13, 24, 0.12);
+  --bg-veil-2: rgba(4, 13, 24, 0.46);
+}
+html[data-theme="infested"] {
+  --bg-art: url("../img/themes/infested.svg");
+  --bg-veil-1: rgba(10, 6, 16, 0.12);
+  --bg-veil-2: rgba(10, 6, 16, 0.46);
+}
+html[data-theme="solaris"] {
+  --bg-art: url("../img/themes/solaris.svg");
+  --bg-veil-1: rgba(10, 7, 20, 0.11);
+  --bg-veil-2: rgba(10, 7, 20, 0.44);
+}
+html[data-theme="duviri"] {
+  --bg-art: url("../img/themes/duviri.svg");
+  --bg-veil-1: rgba(8, 26, 32, 0.1);
+  --bg-veil-2: rgba(8, 26, 32, 0.4);
+}
+
+/* На мобильных fixed-фон дорогой — оставляем обычную прокрутку */
+@media (max-width: 767.98px) {
+  body { background-attachment: scroll, scroll, scroll, scroll; }
+}
+
+/* Миниатюры фонов в панели выбора темы */
+.theme-option .theme-thumb {
+  width: 46px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--border-glass-hover);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
+}
+.theme-option[data-theme="night-city"] .theme-thumb { background-image: url("../img/themes/night-city.svg"); }
+.theme-option[data-theme="arasaka"] .theme-thumb { background-image: url("../img/themes/arasaka.svg"); }
+.theme-option[data-theme="netrunner"] .theme-thumb { background-image: url("../img/themes/netrunner.svg"); }
+.theme-option[data-theme="militech"] .theme-thumb { background-image: url("../img/themes/militech.svg"); }
+.theme-option[data-theme="orokin"] .theme-thumb { background-image: url("../img/themes/orokin.svg"); }
+.theme-option[data-theme="grineer"] .theme-thumb { background-image: url("../img/themes/grineer.svg"); }
+.theme-option[data-theme="corpus"] .theme-thumb { background-image: url("../img/themes/corpus.svg"); }
+.theme-option[data-theme="infested"] .theme-thumb { background-image: url("../img/themes/infested.svg"); }
+.theme-option[data-theme="solaris"] .theme-thumb { background-image: url("../img/themes/solaris.svg"); }
+.theme-option[data-theme="duviri"] .theme-thumb { background-image: url("../img/themes/duviri.svg"); }
