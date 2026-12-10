@@ -12,7 +12,7 @@
     <!-- Шрифт Inter (в style.css используется font-family: 'Inter') -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700;800&family=Rajdhani:wght@500;600;700&family=Cinzel:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
@@ -26,7 +26,8 @@
                 if (saved === 'light') saved = 'orokin';
                 var modes = {
                     'night-city': 'dark', 'arasaka': 'dark', 'netrunner': 'dark', 'militech': 'dark',
-                    'orokin': 'light', 'grineer': 'dark', 'corpus': 'dark', 'infested': 'dark'
+                    'orokin': 'light', 'grineer': 'dark', 'corpus': 'dark', 'infested': 'dark',
+                    'solaris': 'dark', 'duviri': 'dark'
                 };
                 if (!modes[saved]) saved = 'night-city';
                 document.documentElement.setAttribute('data-theme', saved);
@@ -69,7 +70,7 @@
                 </span>
                 <span class="flex-grow-1">
                     <span class="t-name">Arasaka</span>
-                    <span class="t-desc">Корпоративный алый + золото</span>
+                    <span class="t-desc">Корпоративный: алый + золото</span>
                 </span>
                 <i class="fas fa-check t-check"></i>
             </button>
@@ -82,7 +83,7 @@
                 </span>
                 <span class="flex-grow-1">
                     <span class="t-name">Netrunner</span>
-                    <span class="t-desc">Терминал: кислотный зелёный</span>
+                    <span class="t-desc">Терминал: зелёный код</span>
                 </span>
                 <i class="fas fa-check t-check"></i>
             </button>
@@ -95,7 +96,7 @@
                 </span>
                 <span class="flex-grow-1">
                     <span class="t-name">Militech</span>
-                    <span class="t-desc">Индустрия: жёлтый + оранжевый</span>
+                    <span class="t-desc">Индустрия: хазард-жёлтый</span>
                 </span>
                 <i class="fas fa-check t-check"></i>
             </button>
@@ -110,7 +111,7 @@
                 </span>
                 <span class="flex-grow-1">
                     <span class="t-name">Orokin</span>
-                    <span class="t-desc">Светлая: слоновая кость и золото</span>
+                    <span class="t-desc">Светлая: мрамор и золото</span>
                 </span>
                 <i class="fas fa-check t-check"></i>
             </button>
@@ -123,7 +124,7 @@
                 </span>
                 <span class="flex-grow-1">
                     <span class="t-name">Grineer</span>
-                    <span class="t-desc">Ржавчина: оранжевый и латунь</span>
+                    <span class="t-desc">Ржавчина: сталь и латунь</span>
                 </span>
                 <i class="fas fa-check t-check"></i>
             </button>
@@ -136,7 +137,7 @@
                 </span>
                 <span class="flex-grow-1">
                     <span class="t-name">Corpus</span>
-                    <span class="t-desc">Космос: лёд и янтарь</span>
+                    <span class="t-desc">Голограмма: лёд и янтарь</span>
                 </span>
                 <i class="fas fa-check t-check"></i>
             </button>
@@ -149,7 +150,33 @@
                 </span>
                 <span class="flex-grow-1">
                     <span class="t-name">Infested</span>
-                    <span class="t-desc">Токсик: кислота и фиолет</span>
+                    <span class="t-desc">Органика: кислота и фиолет</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="solaris" onclick="applyTheme('solaris')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#a78bfa"></span>
+                    <span class="theme-dot" style="background:#ff8a3d"></span>
+                    <span class="theme-dot" style="background:#22d3ee"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Solaris</span>
+                    <span class="t-desc">Неон-рынок: фиолет и оранж</span>
+                </span>
+                <i class="fas fa-check t-check"></i>
+            </button>
+
+            <button type="button" class="theme-option" data-theme="duviri" onclick="applyTheme('duviri')">
+                <span class="theme-dots">
+                    <span class="theme-dot" style="background:#5eead4"></span>
+                    <span class="theme-dot" style="background:#ff7a90"></span>
+                    <span class="theme-dot" style="background:#f2d492"></span>
+                </span>
+                <span class="flex-grow-1">
+                    <span class="t-name">Duviri</span>
+                    <span class="t-desc">Сон: бирюза и закат</span>
                 </span>
                 <i class="fas fa-check t-check"></i>
             </button>
@@ -589,7 +616,9 @@
          'orokin':     { mode: 'light', color: '#efe6d2' },
          'grineer':    { mode: 'dark',  color: '#120b08' },
          'corpus':     { mode: 'dark',  color: '#050b14' },
-         'infested':   { mode: 'dark',  color: '#0a0610' }
+         'infested':   { mode: 'dark',  color: '#0a0610' },
+         'solaris':    { mode: 'dark',  color: '#0a0714' },
+         'duviri':     { mode: 'dark',  color: '#08131a' }
      };
 
      function applyTheme(name, options) {

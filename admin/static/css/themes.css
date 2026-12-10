@@ -549,7 +549,7 @@ html:not([data-theme="orokin"]) .modal-content {
   display: none;
   width: 312px;
   max-width: calc(100vw - 32px);
-  max-height: min(70vh, 580px);
+  max-height: min(76vh, 640px);
   overflow-y: auto;
   padding: 10px;
   background: var(--bg-surface);
@@ -639,5 +639,407 @@ html:not([data-theme="orokin"]) .modal-content {
 
 @media (max-width: 575.98px) {
   .theme-dock { right: 12px; bottom: 12px; }
-  .theme-panel { width: calc(100vw - 24px); max-height: 66vh; }
+  .theme-panel { width: calc(100vw - 24px); max-height: 70vh; }
 }
+
+/* ============================================================
+   9) SOLARIS — неоновый рынок Фортуны: фиолет, оранж, лёд
+   ------------------------------------------------------------ */
+html[data-theme="solaris"] {
+  color-scheme: dark;
+  --bg-deep: #0a0714;
+  --bg-surface: rgba(22, 14, 36, 0.94);
+  --bg-glass: rgba(34, 22, 52, 0.55);
+  --bg-glass-hover: rgba(46, 30, 68, 0.72);
+  --bg-card-glass: rgba(26, 16, 42, 0.62);
+  --border-glass: rgba(220, 210, 255, 0.08);
+  --border-glass-hover: rgba(167, 139, 250, 0.35);
+  --text-primary: #f2ecff;
+  --text-secondary: rgba(242, 236, 255, 0.56);
+  --text-muted: rgba(242, 236, 255, 0.3);
+  --cyan: #22d3ee;
+  --cyan-glow: rgba(34, 211, 238, 0.26);
+  --rose: #ff5f9e;
+  --rose-glow: rgba(255, 95, 158, 0.28);
+  --gold: #ffb020;
+  --green: #4ade80;
+  --violet: #a78bfa;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+  --wf-gold: #ffb020;
+  --wf-gold-dim: #b06a12;
+  --wf-gold-glow: rgba(255, 176, 32, 0.3);
+  --neon-cyan: #22d3ee;
+  --neon-cyan-glow: rgba(34, 211, 238, 0.32);
+  --neon-magenta: #a78bfa;
+  --neon-magenta-glow: rgba(167, 139, 250, 0.32);
+  --accent-soft: rgba(167, 139, 250, 0.12);
+  --accent-softer: rgba(167, 139, 250, 0.06);
+  --accent-border: rgba(167, 139, 250, 0.26);
+  --grid-line: rgba(167, 139, 250, 0.02);
+  --grid-line-strong: rgba(34, 211, 238, 0.022);
+  --primary-2: #ff8a3d;
+  --sidebar-top: rgba(16, 10, 28, 0.97);
+  --sidebar-bottom: rgba(7, 5, 14, 0.96);
+  --body-glow-1: rgba(167, 139, 250, 0.09);
+  --body-glow-2: rgba(255, 138, 61, 0.07);
+  --card-deep-a: rgba(30, 18, 46, 0.92);
+  --card-deep-b: rgba(10, 6, 18, 0.95);
+  --table-head-bg: rgba(20, 12, 32, 0.97);
+  --gold-border: rgba(255, 176, 32, 0.18);
+  --chip-a: rgba(167, 139, 250, 0.22);
+  --chip-b: rgba(255, 138, 61, 0.18);
+}
+
+/* ============================================================
+   10) DUVIRI — сон у края Бездны: бирюза, закат, пергамент
+   ------------------------------------------------------------ */
+html[data-theme="duviri"] {
+  color-scheme: dark;
+  --bg-deep: #08131a;
+  --bg-surface: rgba(12, 30, 38, 0.94);
+  --bg-glass: rgba(18, 42, 50, 0.55);
+  --bg-glass-hover: rgba(24, 54, 62, 0.72);
+  --bg-card-glass: rgba(14, 34, 42, 0.62);
+  --border-glass: rgba(200, 250, 240, 0.09);
+  --border-glass-hover: rgba(94, 234, 212, 0.32);
+  --text-primary: #eafcf6;
+  --text-secondary: rgba(234, 252, 246, 0.58);
+  --text-muted: rgba(234, 252, 246, 0.32);
+  --cyan: #5eead4;
+  --cyan-glow: rgba(94, 234, 212, 0.28);
+  --rose: #ff7a90;
+  --rose-glow: rgba(255, 122, 144, 0.28);
+  --gold: #f2d492;
+  --green: #86efac;
+  --violet: #93c5fd;
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --wf-gold: #f2d492;
+  --wf-gold-dim: #a8843f;
+  --wf-gold-glow: rgba(242, 212, 146, 0.28);
+  --neon-cyan: #5eead4;
+  --neon-cyan-glow: rgba(94, 234, 212, 0.3);
+  --neon-magenta: #ff7a90;
+  --neon-magenta-glow: rgba(255, 122, 144, 0.3);
+  --accent-soft: rgba(94, 234, 212, 0.1);
+  --accent-softer: rgba(94, 234, 212, 0.05);
+  --accent-border: rgba(94, 234, 212, 0.24);
+  --grid-line: rgba(147, 197, 253, 0.02);
+  --grid-line-strong: rgba(94, 234, 212, 0.02);
+  --primary-2: #f2d492;
+  --sidebar-top: rgba(10, 26, 33, 0.97);
+  --sidebar-bottom: rgba(4, 11, 15, 0.96);
+  --body-glow-1: rgba(94, 234, 212, 0.08);
+  --body-glow-2: rgba(255, 122, 144, 0.07);
+  --card-deep-a: rgba(18, 40, 48, 0.92);
+  --card-deep-b: rgba(6, 15, 20, 0.95);
+  --table-head-bg: rgba(14, 32, 40, 0.97);
+  --gold-border: rgba(242, 212, 146, 0.2);
+  --chip-a: rgba(94, 234, 212, 0.2);
+  --chip-b: rgba(242, 212, 146, 0.18);
+}
+
+/* ============================================================
+   V2 // ХАРАКТЕР ТЕМ
+   Типографика, форма карточек, кнопок, фоновая графика и акценты.
+   ============================================================ */
+
+/* ---- Night City: неоновый мегаполис ---- */
+html[data-theme="night-city"] {
+  --font-display: 'Orbitron', sans-serif;
+  --font-ui: 'Rajdhani', sans-serif;
+  --chamfer: 8px;
+  --btn-radius: 0;
+  --card-radius: 0;
+  --overlay-image:
+    linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+  --overlay-size: 42px 42px;
+  --overlay-mask: radial-gradient(ellipse at center, black 30%, transparent 85%);
+  --scanline-color: rgba(0, 0, 0, 0.09);
+  --scanline-opacity: 0.5;
+}
+
+/* ---- Arasaka: корпоративная строгость ---- */
+html[data-theme="arasaka"] {
+  --font-display: 'Orbitron', sans-serif;
+  --font-ui: 'Inter', sans-serif;
+  --chamfer: 4px;
+  --btn-radius: 0;
+  --card-radius: 0;
+  --overlay-image:
+    linear-gradient(rgba(255, 45, 74, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 45, 74, 0.022) 1px, transparent 1px);
+  --overlay-size: 64px 64px;
+  --overlay-mask: linear-gradient(180deg, black, transparent 78%);
+  --scanline-color: rgba(110, 0, 12, 0.2);
+  --scanline-opacity: 0.3;
+}
+html[data-theme="arasaka"] .sidebar .nav-link.active {
+  background: linear-gradient(90deg, rgba(255, 45, 74, 0.22), transparent);
+  border-left-color: var(--rose) !important;
+  color: var(--wf-gold) !important;
+  text-shadow: none;
+}
+html[data-theme="arasaka"] .card { box-shadow: 0 1px 0 rgba(255, 45, 74, 0.22), var(--shadow); }
+
+/* ---- Netrunner: терминал и зелёный код ---- */
+html[data-theme="netrunner"] {
+  --font-display: 'Share Tech Mono', monospace;
+  --font-ui: 'Share Tech Mono', monospace;
+  --chamfer: 0;
+  --btn-radius: 0;
+  --card-radius: 0;
+  --overlay-image:
+    linear-gradient(rgba(0, 255, 156, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 156, 0.035) 1px, transparent 1px);
+  --overlay-size: 24px 24px;
+  --overlay-mask: radial-gradient(ellipse at center, black 40%, transparent 95%);
+  --scanline-color: rgba(0, 40, 20, 0.22);
+  --scanline-opacity: 0.55;
+}
+html[data-theme="netrunner"] h1,
+html[data-theme="netrunner"] h2,
+html[data-theme="netrunner"] h3,
+html[data-theme="netrunner"] h4,
+html[data-theme="netrunner"] h5 { letter-spacing: 1px !important; }
+html[data-theme="netrunner"] .sidebar .nav-link.active {
+  background: repeating-linear-gradient(90deg, rgba(0, 255, 156, 0.13) 0 6px, transparent 6px 12px);
+  border-left-color: var(--cyan) !important;
+  color: var(--cyan) !important;
+  text-shadow: 0 0 12px var(--neon-cyan-glow);
+}
+html[data-theme="netrunner"] .card { border: 1px solid var(--accent-border); }
+
+/* ---- Militech: индустрия и хазард-полосы ---- */
+html[data-theme="militech"] {
+  --font-display: 'Rajdhani', sans-serif;
+  --font-ui: 'Rajdhani', sans-serif;
+  --chamfer: 6px;
+  --btn-radius: 0;
+  --card-radius: 0;
+  --overlay-image:
+    repeating-linear-gradient(45deg, rgba(255, 212, 0, 0.05) 0 2px, transparent 2px 18px),
+    linear-gradient(rgba(255, 212, 0, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 212, 0, 0.02) 1px, transparent 1px);
+  --overlay-size: auto, 56px 56px, 56px 56px;
+  --overlay-mask: linear-gradient(180deg, black, transparent 85%);
+  --scanline-color: rgba(0, 0, 0, 0.12);
+  --scanline-opacity: 0.45;
+}
+html[data-theme="militech"] h1,
+html[data-theme="militech"] h2,
+html[data-theme="militech"] h3,
+html[data-theme="militech"] h4,
+html[data-theme="militech"] h5 { letter-spacing: 3px !important; }
+html[data-theme="militech"] .sidebar .nav-link.active {
+  background: repeating-linear-gradient(45deg, rgba(255, 212, 0, 0.16) 0 6px, transparent 6px 12px);
+  border-left-color: var(--cyan) !important;
+  color: var(--cyan) !important;
+  text-shadow: none;
+}
+
+/* ---- Orokin: мрамор, золото, церемониальность ---- */
+html[data-theme="orokin"] {
+  --font-display: 'Cinzel', serif;
+  --font-ui: 'Inter', sans-serif;
+  --chamfer: 0;
+  --btn-radius: 6px;
+  --card-radius: 10px;
+  --overlay-image:
+    radial-gradient(circle at 25% 12%, rgba(184, 134, 11, 0.12), transparent 45%),
+    radial-gradient(circle at 80% 82%, rgba(74, 127, 140, 0.09), transparent 50%),
+    linear-gradient(rgba(90, 64, 20, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90, 64, 20, 0.035) 1px, transparent 1px);
+  --overlay-size: auto, auto, 88px 88px, 88px 88px;
+  --overlay-mask: none;
+  --scanline-color: rgba(90, 64, 20, 0.05);
+  --scanline-opacity: 0.06;
+}
+html[data-theme="orokin"] h1,
+html[data-theme="orokin"] h2,
+html[data-theme="orokin"] h3,
+html[data-theme="orokin"] h4,
+html[data-theme="orokin"] h5 {
+  text-transform: none !important;
+  letter-spacing: 1.5px !important;
+}
+html[data-theme="orokin"] .sidebar .nav-link.active {
+  border-left: 4px double var(--wf-gold) !important;
+  background: linear-gradient(90deg, rgba(184, 134, 11, 0.1), transparent);
+  color: var(--wf-gold) !important;
+  text-shadow: none;
+}
+html[data-theme="orokin"] .card { border: 1px solid var(--gold-border); }
+html[data-theme="orokin"] .btn { box-shadow: 0 1px 0 rgba(184, 134, 11, 0.25); }
+
+/* ---- Grineer: ржавая сталь и тяжёлые формы ---- */
+html[data-theme="grineer"] {
+  --font-display: 'Rajdhani', sans-serif;
+  --font-ui: 'Rajdhani', sans-serif;
+  --chamfer: 4px;
+  --btn-radius: 0;
+  --card-radius: 0;
+  --overlay-image:
+    repeating-linear-gradient(45deg, rgba(255, 122, 26, 0.05) 0 1px, transparent 1px 14px),
+    linear-gradient(rgba(217, 164, 65, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(217, 164, 65, 0.025) 1px, transparent 1px);
+  --overlay-size: auto, 52px 52px, 52px 52px;
+  --overlay-mask: linear-gradient(180deg, black, transparent 80%);
+  --scanline-color: rgba(0, 0, 0, 0.16);
+  --scanline-opacity: 0.55;
+}
+html[data-theme="grineer"] h1,
+html[data-theme="grineer"] h2,
+html[data-theme="grineer"] h3,
+html[data-theme="grineer"] h4,
+html[data-theme="grineer"] h5 { letter-spacing: 3px !important; }
+html[data-theme="grineer"] .sidebar .nav-link.active {
+  border-left-width: 5px !important;
+  border-left-color: var(--cyan) !important;
+  background: linear-gradient(90deg, rgba(255, 122, 26, 0.18), transparent);
+  color: var(--gold) !important;
+  text-shadow: none;
+}
+html[data-theme="grineer"] .card { border-left: 2px solid rgba(217, 164, 65, 0.25); }
+
+/* ---- Corpus: чистая голограмма и скругления ---- */
+html[data-theme="corpus"] {
+  --font-display: 'Orbitron', sans-serif;
+  --font-ui: 'Inter', sans-serif;
+  --chamfer: 14px;
+  --btn-radius: 999px;
+  --card-radius: 20px;
+  --overlay-image: radial-gradient(circle, rgba(79, 209, 255, 0.075) 1px, transparent 1.6px);
+  --overlay-size: 20px 20px;
+  --overlay-mask: radial-gradient(ellipse at 50% 0%, black 10%, transparent 80%);
+  --scanline-color: rgba(10, 30, 60, 0.12);
+  --scanline-opacity: 0.22;
+}
+html[data-theme="corpus"] .card,
+html[data-theme="corpus"] .btn { clip-path: none !important; }
+html[data-theme="corpus"] .card { border: 1px solid var(--border-glass); }
+html[data-theme="corpus"] .btn { border-radius: 999px; }
+html[data-theme="corpus"] .sidebar .nav-link.active {
+  border-left-color: var(--cyan) !important;
+  background: linear-gradient(90deg, rgba(79, 209, 255, 0.14), transparent);
+  color: var(--cyan) !important;
+  text-shadow: 0 0 12px var(--neon-cyan-glow);
+}
+
+/* ---- Infested: органичная масса ---- */
+html[data-theme="infested"] {
+  --font-display: 'Rajdhani', sans-serif;
+  --font-ui: 'Rajdhani', sans-serif;
+  --chamfer: 0;
+  --btn-radius: 14px;
+  --card-radius: 26px;
+  --overlay-image:
+    radial-gradient(ellipse at 20% 30%, rgba(177, 76, 255, 0.1), transparent 55%),
+    radial-gradient(ellipse at 70% 60%, rgba(157, 255, 0, 0.06), transparent 60%),
+    radial-gradient(ellipse at 40% 85%, rgba(255, 61, 129, 0.07), transparent 50%);
+  --overlay-size: 120% 120%, 130% 130%, 140% 140%;
+  --overlay-mask: none;
+  --scanline-color: rgba(30, 0, 40, 0.12);
+  --scanline-opacity: 0.12;
+}
+html[data-theme="infested"] .card,
+html[data-theme="infested"] .btn { clip-path: none !important; }
+html[data-theme="infested"] .card { border-radius: 26px; }
+html[data-theme="infested"] .btn { border-radius: 14px; }
+html[data-theme="infested"] .sidebar .nav-link.active {
+  border-left: 4px solid var(--violet) !important;
+  background: radial-gradient(ellipse at 0% 50%, rgba(177, 76, 255, 0.22), transparent 70%);
+  color: var(--wf-gold) !important;
+  text-shadow: 0 0 14px rgba(177, 76, 255, 0.6);
+}
+
+/* ---- Solaris: неоновый рынок ---- */
+html[data-theme="solaris"] {
+  --font-display: 'Orbitron', sans-serif;
+  --font-ui: 'Rajdhani', sans-serif;
+  --chamfer: 10px;
+  --btn-radius: 0;
+  --card-radius: 0;
+  --overlay-image:
+    repeating-linear-gradient(120deg, rgba(167, 139, 250, 0.04) 0 2px, transparent 2px 26px),
+    radial-gradient(ellipse at 80% 20%, rgba(255, 138, 61, 0.1), transparent 50%),
+    radial-gradient(ellipse at 15% 80%, rgba(34, 211, 238, 0.08), transparent 55%);
+  --overlay-size: auto, 120% 120%, 120% 120%;
+  --overlay-mask: linear-gradient(180deg, black, transparent 90%);
+  --scanline-color: rgba(20, 0, 30, 0.14);
+  --scanline-opacity: 0.32;
+}
+html[data-theme="solaris"] .sidebar .nav-link.active {
+  border-left-color: var(--violet) !important;
+  background: linear-gradient(90deg, rgba(167, 139, 250, 0.2), rgba(255, 138, 61, 0.08), transparent);
+  color: #fff !important;
+  text-shadow: 0 0 12px rgba(167, 139, 250, 0.6);
+}
+html[data-theme="solaris"] .card { box-shadow: 0 1px 0 rgba(167, 139, 250, 0.3), var(--shadow); }
+
+/* ---- Duviri: сон у края Бездны ---- */
+html[data-theme="duviri"] {
+  --font-display: 'Cinzel', serif;
+  --font-ui: 'Inter', sans-serif;
+  --chamfer: 0;
+  --btn-radius: 14px;
+  --card-radius: 24px;
+  --overlay-image:
+    radial-gradient(ellipse at 20% 20%, rgba(94, 234, 212, 0.1), transparent 55%),
+    radial-gradient(ellipse at 80% 30%, rgba(255, 122, 144, 0.1), transparent 55%),
+    radial-gradient(ellipse at 50% 85%, rgba(242, 212, 146, 0.08), transparent 60%);
+  --overlay-size: 120% 120%, 120% 120%, 120% 120%;
+  --overlay-mask: none;
+  --scanline-color: rgba(0, 0, 0, 0);
+  --scanline-opacity: 0;
+}
+html[data-theme="duviri"] h1,
+html[data-theme="duviri"] h2,
+html[data-theme="duviri"] h3,
+html[data-theme="duviri"] h4,
+html[data-theme="duviri"] h5 {
+  text-transform: none !important;
+  letter-spacing: 0.8px !important;
+}
+html[data-theme="duviri"] .card,
+html[data-theme="duviri"] .btn { clip-path: none !important; }
+html[data-theme="duviri"] .card {
+  border-radius: 24px;
+  border: 1px solid rgba(242, 212, 146, 0.22);
+}
+html[data-theme="duviri"] .btn { border-radius: 14px; }
+html[data-theme="duviri"] .sidebar .nav-link.active {
+  border-left: 3px solid var(--cyan) !important;
+  background: linear-gradient(90deg, rgba(94, 234, 212, 0.16), transparent);
+  color: var(--cyan) !important;
+  text-shadow: 0 0 12px rgba(94, 234, 212, 0.5);
+}
+
+/* ---- Общие компоненты, зависящие от темы ---- */
+body::before {
+  background-image: var(--overlay-image) !important;
+  background-size: var(--overlay-size, auto) !important;
+  mask-image: var(--overlay-mask, radial-gradient(ellipse at center, black 30%, transparent 85%)) !important;
+  -webkit-mask-image: var(--overlay-mask, radial-gradient(ellipse at center, black 30%, transparent 85%)) !important;
+  opacity: 1 !important;
+}
+body::after {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    var(--scanline-color, rgba(0, 0, 0, 0.09)) 3px 4px
+  ) !important;
+  opacity: var(--scanline-opacity, 0.5) !important;
+}
+[data-bs-theme="light"] body::after {
+  opacity: var(--scanline-opacity, 0.12) !important;
+}
+
+/* Скругления карточек и кнопок там, где clip-path отключён */
+html[data-theme] .card { border-radius: var(--card-radius, 0); }
+html[data-theme] .btn { border-radius: var(--btn-radius, 0); }
+
+/* Мягкая подложка под активным пунктом для «спокойных» тем */
+html[data-theme="corpus"] .sidebar .nav-link.active,
+html[data-theme="duviri"] .sidebar .nav-link.active,
+html[data-theme="orokin"] .sidebar .nav-link.active { border-radius: 0 10px 10px 0; }
