@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Arasaka Plaza{% endblock %} | Admin Panel</title>
+    <title>{% block title %}??????{% endblock %} ? Arasaka Plaza</title>
     <meta name="theme-color" content="#08080e">
-    <meta name="description" content="Панель управления кланом Arasaka Plaza (Warframe)">
+    <meta name="description" content="?????? ?????????? ?????? Arasaka Plaza">
     <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}" type="image/png">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
@@ -204,7 +204,7 @@
         <a href="{{ url_for('dashboard') }}" class="navbar-brand mb-0">
             <img src="{{ url_for('static', filename='img/logo.png') }}" alt="AP" style="width:32px;height:32px;border-radius:50%;">
         </a>
-        <span class="text-muted" style="font-size:0.85rem;">{{ session.get('username', 'User') }}</span>
+        <span class="mobile-header-title">Arasaka Plaza</span>
     </div>
     
     <div class="sidebar-overlay d-lg-none" id="sidebarOverlay" onclick="toggleSidebar()"></div>
@@ -340,7 +340,7 @@
                 <div class="position-relative">
                     <i class="fas fa-search search-icon"></i>
                     <input type="text" id="globalSearch" class="form-control global-search-input" 
-                           placeholder="Поиск участников, логов, анкет... (Ctrl+K)" autocomplete="off">
+                           placeholder="Поиск..." aria-label="Поиск (Ctrl+K)" autocomplete="off">
                     <div id="searchResults" class="search-results-dropdown" style="display:none;"></div>
                 </div>
             </div>
