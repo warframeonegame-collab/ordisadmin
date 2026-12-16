@@ -7,162 +7,19 @@ from datetime import datetime, timezone
 
 # Импортируем менеджер ошибок бота
 from bot import bot_errors
+from utils.warframe_i18n import (
+    CYCLE_TRANSLATIONS,
+    DUVIRI_STATE_TRANSLATIONS,
+    translate_baro_location,
+    translate_item,
+    translate_twitch_message,
+)
 
 WARFRAME_API = "https://api.warframestat.us/pc/"
 WARFRAME_COLOR = discord.Color.from_rgb(255, 185, 15)
 
 BARO_NOTIFY_CHANNEL_ID = 1255444820902543380
 WARFRAME_INFO_CHANNEL_ID = 1514184364941119528
-
-CYCLE_TRANSLATIONS = {
-    "day": "День",
-    "night": "Ночь",
-    "warm": "Тепло",
-    "cold": "Холод",
-    "fass": "Фэз",
-    "vome": "Воум",
-}
-
-DUVIRI_STATE_TRANSLATIONS = {
-    "anger": "😠 Гнев",
-    "joy": "😊 Радость",
-    "envy": "😒 Зависть",
-    "sorrow": "😢 Печаль",
-    "fear": "😨 Страх",
-}
-
-TWITCH_DROP_TRANSLATIONS = {
-    "TennoCon 2026 Is Live – Watch Now!": "TennoCon 2026 — Смотрите прямой эфир!",
-    "TennoCon 2026 Merch Available Now!": "Мерч TennoCon 2026 уже доступен!",
-    "TennoCon 2026 Darvo Deals": "Предложения Дарво на TennoCon 2026",
-    "Watch Now: Official Cosplay Contest": "Смотрите: Официальный конкурс косплея",
-    "Watch Now: TennoConcert 2026": "Смотрите: TennoConcert 2026",
-    "Mesa Heirloom Collection Available Now": "Коллекция Мисы «Наследие» уже доступен",
-    "Baro Ki'Teer's Relay Now Open": "Реле Баро Ки'Тиира теперь открыто",
-    "Mesa Heirloom: Hotfix 43.0.7": "Mesa Heirloom: Хотфикс 43.0.7",
-    "TennoCon 2026 Is Live": "TennoCon 2026 в прямом эфире",
-}
-
-BARO_ITEM_TRANSLATIONS = {
-    "Braton Prime Set": "Набор Братон Прайм",
-    "Saryn Prime Set": "Набор Сарин Прайм",
-    "Lex Prime Set": "Набор Лекс Прайм",
-    "Mag Prime Set": "Набор Маг Прайм",
-    "Frost Prime Set": "Набор Фрост Прайм",
-    "Ember Prime Set": "Набор Эмбер Прайм",
-    "Nova Prime Set": "Набор Нова Прайм",
-    "Boltor Prime Set": "Набор Болтор Прайм",
-    "Fragor Prime Set": "Набор Фрагор Прайм",
-    "Dakka Prime Set": "Набор Дакка Прайм",
-    "Nikana Prime Set": "Набор Никана Прайм",
-    "Venka Prime Set": "Набор Венка Прайм",
-    "Cernos Prime Set": "Набор Цернос Прайм",
-    "Galatine Prime Set": "Набор Галатин Прайм",
-    "Tigris Prime Set": "Набор Тигрис Прайм",
-    "Orthos Prime Set": "Набор Ортос Прайм",
-    "Kamas Prime Set": "Набор Камас Прайм",
-    "Akstiletto Prime Set": "Набор Акстилетто Прайм",
-    "Spira Prime Set": "Набор Спира Прайм",
-    "Kavasa Prime Kubrow Collar Set": "Набор Каваса Прайм",
-    "Primed Continuity": "Основная Непрерывность Прайм",
-    "Primed Flow": "Основной Поток Прайм",
-    "Primed Cryo Rounds": "Основные Крио Снаряды Прайм",
-    "Primed Pistol Gambit": "Основной Пистолетный Гамбит Прайм",
-    "Primed Target Cracker": "Основной Целевой Кракер Прайм",
-    "Primed Ravage": "Основное Разрушение Прайм",
-    "Primed Chamber": "Основная Камера Прайм",
-    "Primed Firestorm": "Основной Огненный Шторм Прайм",
-    "Primed Fever Strike": "Основной Лихорадочный Удар Прайм",
-    "Primed Convulsion": "Основной Судорога Прайм",
-    "Primed Expel": "Основное Изгнание Прайм",
-    "Primed Bane": "Основное Проклятие Прайм",
-    "Primed Sure Footed": "Основная Уверенная Стопа Прайм",
-    "Primed Animal Instinct": "Основной Животный Инстинкт Прайм",
-    "Primed Pack Leader": "Основной Вожак Стая Прайм",
-    "Primed Reach": "Основная Досягаемость Прайм",
-    "Primed Point Blank": "Основное Точное Попадание Прайм",
-    "Primed Pressure Point": "Основное Боевое Давление Прайм",
-    "Primed Regen": "Основная Регенерация Прайм",
-    "Primed Scorch": "Основной Обжиг Прайм",
-    "Primed Smite": "Основное Поражение Прайм",
-    "Prisma Skana": "Призма Скана",
-    "Prisma Dual Cleavers": "Призма Двойные Клинки",
-    "Prisma Gorgon": "Призма Горгон",
-    "Prisma Machete": "Призма Мачете",
-    "Prova Vandal": "Прова Вандал",
-    "Dera Vandal": "Дера Вандал",
-    "Strun Vandal": "Струн Вандал",
-    "Karak Wraith": "Карак Рэт",
-    "Tenet Diplos": "Тенет Диплос",
-    "Tenet Envoy": "Тенет Энвой",
-    "Tenet Ferrox": "Тенет Феррокс",
-    "Tenet Flux": "Тенет Флукс",
-    "Tenet Grigori": "Тенет Григори",
-    "Tenet Livia": "Тенет Ливия",
-    "Tenet Spirex": "Тенет Спайрекс",
-    "Tenet Tetra": "Тенет Тетра",
-    "Tenet Exec": "Тенет Экзек",
-    "Tenet Plinx": "Тенет Плинкс",
-    "Kuva Chakkhurr": "Кува Чакхурр",
-    "Kuva Bramma": "Кува Брамма",
-    "Kuva Ogris": "Кува Огрис",
-    "Kuva Karak": "Кува Карак",
-    "Kuva Hind": "Кува Хинд",
-    "Kuva Shildeg": "Кува Шилдег",
-    "Kuva Seer": "Кува Сир",
-    "Kuva Quartakk": "Кува Квартакк",
-    "Kuva Kohm": "Кува Коум",
-    "Kuva Kraken": "Кува Кракен",
-    "Kuva Tonkor": "Кува Тонкор",
-    "Kuva Brakk": "Кува Бракк",
-    "Kuva Sobek": "Кува Собек",
-    "KuvaZarr": "Кува Зарр",
-    "KuvaAyanga": "Кува Аянга",
-    "Arcane Energize": "Аркан Энергиз",
-    "Arcane Grace": "Аркан Грейс",
-    "Arcane Guardian": "Аркан Гардиан",
-    "Arcane Strike": "Аркан Удар",
-    "Arcane Velocity": "Аркан Скорость",
-    "Arcane Agility": "Аркан Ловкость",
-    "Arcane Precision": "Аркан Точность",
-    "Arcane Momentum": "Аркан Импульс",
-    "Arcane Rage": "Аркан Ярость",
-    "Arcane Avenger": "Аркан Мститель",
-    "Arcane Ultimatum": "Аркан Ультиматум",
-    "Arcane Phoenix": "Аркан Феникс",
-    "Noggle Statue - Teshin": "Статуэтка Ноггл - Тешин",
-    "Orokin Tea Set": "Орокин Чайный Набор",
-    "Crania Ephemera": "Эфемера Крания",
-    "Trio Orbit Ephermera": "Эфемера Трио Орбит",
-    "Veiled Riven Cipher": "Туманный Ривен Шифр",
-    "Exilus Warframe Adapter": "Экзилус Адаптер Варфрейма",
-    "Exilus Weapon Adapter Blueprint": "Чертёж Экзилус Адаптера Оружия",
-    "Detonite Ampule": "Ампула Детонита",
-    "Fieldron Sample": "Образец Филдрона",
-    "Mutagen Mass": "Мутагенная Масса",
-    "Stance Forma Blueprint": "Чертёж Стансы Форма",
-    "Relic Pack": "Набор Реликтов",
-    "Primary Arcane Adapter": "Адаптер Аркана Основного",
-    "Secondary Arcane Adapter": "Адаптер Аркана Дополнительного",
-    "10k Kuva": "10к Кува",
-    "50,000 Kuva": "50 000 Кува",
-    "30,000 Endo": "30 000 Эндо",
-    "3x Forma": "3x Форма",
-    "Umbra Forma Blueprint": "Чертёж Умбра Форма",
-    "Kitgun Riven Mod": "Мод Ривен Китган",
-    "Zaw Riven Mod": "Мод Ривен Зау",
-    "Rifle Riven Mod": "Мод Ривен Винтовки",
-    "Shotgun Riven Mod": "Мод Ривен Дробовика",
-    "Counterbalance": "Противовес",
-    "Gauss in Action Glyph": "Глиф Гаусс в Действии",
-    "Grendel in Action Glyph": "Глиф Грендель в Действии",
-    "Protea in Action Glyph": "Глиф Протея в Действии",
-    "Xaku in Action Glyph": "Глиф Ксату в Действии",
-    "Bishamo Pauldrons Blueprint": "Чертёж Наплечники Бишамо",
-    "Bishamo Cuirass Blueprint": "Чертёж Куярасс Бишамо",
-    "Bishamo Helmet Blueprint": "Чертёж Шлем Бишамо",
-    "Bishamo Greaves Blueprint": "Чертёж Поножи Бишамо",
-}
 
 
 # Один общий клиент httpx (переиспользуем соединения вместо создания клиента на каждый запрос)
@@ -195,15 +52,6 @@ async def fetch_warframe_data(retries=3):
                 raise
 
 
-def translate_item(name):
-    return BARO_ITEM_TRANSLATIONS.get(name, name)
-
-
-def translate_twitch_message(msg: str) -> str:
-    """Переводит заголовок новости Twitch на русский."""
-    return TWITCH_DROP_TRANSLATIONS.get(msg, msg)
-
-
 class WarframeView(discord.ui.View):
     """View с кнопкой для переключения между таймерами и ротацией Дувири."""
 
@@ -213,11 +61,11 @@ class WarframeView(discord.ui.View):
         self.rotation_embed = rotation_embed
         self.showing_rotation = False
 
-    @discord.ui.button(label="🔄 Цепи Дувирии", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="🔄 Цепь Дувири", style=discord.ButtonStyle.primary)
     async def toggle_rotation(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.showing_rotation:
             await interaction.response.edit_message(embed=self.main_embed, view=self)
-            button.label = "🔄 Цепи Дувирии"
+            button.label = "🔄 Цепь Дувири"
             self.showing_rotation = False
         else:
             await interaction.response.edit_message(embed=self.rotation_embed, view=self)
@@ -320,7 +168,7 @@ class Warframe(commands.Cog):
         now = datetime.now(timezone.utc)
         activation = vt.get("activation", "")
         expiry = vt.get("expiry", "")
-        location = vt.get("location", "Неизвестно")
+        location = translate_baro_location(vt.get("location"))
         inventory = vt.get("inventory", [])
 
         is_here = False
@@ -348,23 +196,44 @@ class Warframe(commands.Cog):
                     color=WARFRAME_COLOR,
                     timestamp=datetime.now(timezone.utc)
                 )
+                # Лимиты Discord: 25 полей и ~6000 символов на embed.
+                # Оставляем место под локацию, таймер и строку «... ещё N».
+                max_item_fields = 22
+                max_item_chars = 4500
                 overflow = 0
+                used_chars = 0
                 chunk = []
+                chunk_len = 0
                 for line in items_text:
-                    if len(embed.fields) >= 24 or (chunk and sum(len(c) for c in chunk) + len(line) + 1 > 1000):
-                        if len(embed.fields) >= 24:
+                    if len(embed.fields) >= max_item_fields or used_chars + len(line) + 1 > max_item_chars:
+                        overflow += 1
+                        continue
+                    if chunk and chunk_len + len(line) + 1 > 1000:
+                        embed.add_field(name="\u200b", value="\n".join(chunk), inline=True)
+                        used_chars += chunk_len
+                        chunk = []
+                        chunk_len = 0
+                        if len(embed.fields) >= max_item_fields:
                             overflow += 1
                             continue
                     chunk.append(line)
+                    chunk_len += len(line) + 1
                     if len(chunk) >= 2:
                         embed.add_field(name="\u200b", value="\n".join(chunk), inline=True)
+                        used_chars += chunk_len
                         chunk = []
+                        chunk_len = 0
                 if chunk:
-                    embed.add_field(name="\u200b", value="\n".join(chunk), inline=True)
-                if overflow:
+                    if len(embed.fields) < max_item_fields and used_chars + chunk_len <= max_item_chars:
+                        embed.add_field(name="\u200b", value="\n".join(chunk), inline=True)
+                        used_chars += chunk_len
+                    else:
+                        overflow += len(chunk)
+                if overflow and len(embed.fields) < 24:
                     embed.add_field(name="ℹ️", value=f"... и ещё {overflow} предметов", inline=True)
-                embed.add_field(name="📍 Локация", value=location, inline=True)
-                if expiry:
+                if len(embed.fields) < 25:
+                    embed.add_field(name="📍 Локация", value=location, inline=True)
+                if expiry and len(embed.fields) < 25:
                     try:
                         exp_dt = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
                         diff = exp_dt - now
@@ -391,7 +260,7 @@ class Warframe(commands.Cog):
         if vt:
             activation = vt.get("activation", "")
             expiry = vt.get("expiry", "")
-            location = vt.get("location", "Неизвестно")
+            location = translate_baro_location(vt.get("location"))
 
             is_here = False
             if activation:
@@ -548,12 +417,12 @@ class Warframe(commands.Cog):
         if normal_choices:
             description_parts.append(
                 "**🌀 Обычная цепь (Варфреймы):**\n" +
-                "\n".join(f"• {name}" for name in normal_choices)
+                "\n".join(f"• {translate_item(name)}" for name in normal_choices)
             )
         if hard_choices:
             description_parts.append(
                 "\n**💀 Стальной путь (Оружие):**\n" +
-                "\n".join(f"• {name}" for name in hard_choices)
+                "\n".join(f"• {translate_item(name)}" for name in hard_choices)
             )
 
         if not description_parts:

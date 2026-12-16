@@ -19,7 +19,7 @@
                 </div>
                 <div class="ms-auto">
                     <span class="badge bg-{{ 'success' if stats.bot_online else 'danger' }}">
-                        {{ '● Active' if stats.bot_online else '● Inactive' }}
+                        {{ '● Активен' if stats.bot_online else '● Неактивен' }}
                     </span>
                 </div>
             </div>
@@ -210,7 +210,7 @@ async function loadServerInfo() {
             <div class="server-stat" style="border-left-color: #28a745;">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="stat-value" style="color: #28a745;">${data.online_now || 'N/A'}</div>
+                        <div class="stat-value" style="color: #28a745;">${data.online_now || '—'}</div>
                         <div class="stat-label"><i class="fas fa-circle" style="color: #28a745;"></i> В сети сейчас</div>
                     </div>
                     <i class="fas fa-signal fa-2x" style="color: #28a745; opacity: 0.3;"></i>
@@ -228,7 +228,7 @@ async function loadServerInfo() {
             </div>
         `;
     } catch (e) {
-        console.error('Failed to load server info:', e);
+        console.error('Не удалось загрузить данные сервера:', e);
         document.getElementById('server-info').innerHTML = `
             <div class="text-center text-muted py-4">
                 <i class="fas fa-exclamation-circle fa-3x mb-3"></i>

@@ -42,6 +42,14 @@ from utils.questionnaire import (QUESTIONNAIRE_CATEGORIES, get_questions,
 # Общие данные правил: служебная команда для бота
 from utils.rules_store import SYNC_RULES_COMMAND
 
+# Русская локализация Warframe (общая с ботом)
+from utils.warframe_i18n import (
+    CYCLE_TRANSLATIONS,
+    DUVIRI_STATE_TRANSLATIONS,
+    translate_baro_location,
+    translate_item,
+)
+
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 
@@ -1027,7 +1035,7 @@ def api_sessions_terminate():
     data = request.json
     user_id = data.get('user_id')
     if not user_id:
-        return jsonify({'error': 'user_id required'}), 400
+        return jsonify({'error': 'Требуется user_id'}), 400
     _remove_session(user_id)
     return jsonify({'success': True})
 
@@ -1111,7 +1119,7 @@ def api_maintenance_cleanup():
                 f"Участников Discord: {len(member_ids)} (ожидалось ~{expected})."
             ),
             user_id=session.get('user_id', ''),
-            user_name=session.get('username', 'Unknown')
+            user_name=session.get('username', 'Неизвестный')
         )
     except Exception as e:
         logging.warning(f"Очистка БД: не удалось записать лог: {e}")
@@ -1235,7 +1243,7 @@ def queue_rules_sync():
         get_db().add_pending_command(
             command=SYNC_RULES_COMMAND,
             channel_id=config.LOG_CHANNEL_ID,
-            executor=session.get('username', 'Unknown'),
+            executor=session.get('username', 'Неизвестный'),
             executor_id=session.get('user_id', ''),
         )
     except Exception as e:
@@ -1302,7 +1310,7 @@ def api_rules_hierarchy_save():
         action='Обновление иерархии',
         description='Обновлены названия ролей в иерархии',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     queue_rules_sync()
@@ -1331,7 +1339,7 @@ def api_rules_connections_save():
         action='Обновление связей иерархии',
         description=f'Обновлены связи между ролями: {json.dumps(data["connections"], ensure_ascii=False)}',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     return jsonify({'success': True})
@@ -1382,7 +1390,7 @@ def api_rules_legend_names_save():
         action='Обновление названий ролей',
         description='Обновлены названия ролей в легенде',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     queue_rules_sync()
@@ -1451,7 +1459,7 @@ def api_rules_inactivity_save():
         action='Обновление сроков неактивности',
         description=f'Обновлены сроки неактивности: {json.dumps(data, ensure_ascii=False)}',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     queue_rules_sync()
@@ -1495,7 +1503,7 @@ def api_rules_sections_create():
         action='Создание раздела правил',
         description=f'Создан раздел правил: {title}',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     queue_rules_sync()
@@ -1537,7 +1545,7 @@ def api_rules_sections_update(section_id):
                 action='Обновление раздела правил',
                 description=f'Обновлён раздел правил: {title}',
                 user_id=session.get('user_id', ''),
-                user_name=session.get('username', 'Unknown')
+                user_name=session.get('username', 'Неизвестный')
             )
             
             queue_rules_sync()
@@ -1562,7 +1570,7 @@ def api_rules_sections_delete(section_id):
                 action='Удаление раздела правил',
                 description=f'Удалён раздел правил: {removed["title"]}',
                 user_id=session.get('user_id', ''),
-                user_name=session.get('username', 'Unknown')
+                user_name=session.get('username', 'Неизвестный')
             )
             
             queue_rules_sync()
@@ -1615,7 +1623,7 @@ def api_member(user_id):
     db = load_database()
     user_data = db.get(str(user_id))
     if not user_data:
-        return jsonify({'error': 'User not found'}), 404
+        return jsonify({'error': 'Пользователь не найден'}), 404
     return jsonify(user_data)
 
 @app.route('/api/stats')
@@ -1752,12 +1760,28 @@ def api_warframe_timers():
         resp = requests.get(config.WARFRAME_API, headers={"User-Agent": "ArasakaPlaza/1.0"}, timeout=10)
         if resp.status_code == 200:
             data = resp.json()
-            # Преобразуем данные в удобный формат для timers.html
             # Warframe API возвращает voidTrader (ед.ч.), не voidTraders
+            baro = data.get('voidTrader') or {}
+            if baro:
+                baro['location_ru'] = translate_baro_location(baro.get('location'))
+                inventory = baro.get('inventory') or []
+                for item in inventory:
+                    raw_name = item.get('item') or item.get('name') or ''
+                    item['name_ru'] = translate_item(raw_name)
+            # Названия ротации Дувири переводим сразу, чтобы не гонять
+            # на сайт словарь из 15 тысяч предметов
+            duviri = data.get('duviriCycle') or {}
+            for group in duviri.get('choices') or []:
+                group['choices_ru'] = [translate_item(name) for name in (group.get('choices') or [])]
+            # Небольшие словари для подписей циклов
+            data['i18n'] = {
+                'cycles': CYCLE_TRANSLATIONS,
+                'duviriStates': DUVIRI_STATE_TRANSLATIONS,
+            }
             return jsonify(data)
     except Exception as e:
         pass
-    return jsonify({'error': 'Failed to fetch Warframe data'}), 500
+    return jsonify({'error': 'Не удалось получить данные Warframe'}), 500
 
 @app.route('/api/warframe/baro')
 @login_required
@@ -1767,10 +1791,15 @@ def api_baro():
         if resp.status_code == 200:
             data = resp.json()
             baro = data.get('voidTrader', {}) or {}
+            if baro:
+                baro['location_ru'] = translate_baro_location(baro.get('location'))
+                for item in baro.get('inventory') or []:
+                    raw_name = item.get('item') or item.get('name') or ''
+                    item['name_ru'] = translate_item(raw_name)
             return jsonify(baro)
     except Exception:
         pass
-    return jsonify({'error': 'Failed to fetch Baro data'}), 500
+    return jsonify({'error': 'Не удалось получить данные Баро'}), 500
 
 @app.route('/api/bot/status')
 @login_required
@@ -1801,7 +1830,7 @@ def api_roles_update():
 
     # Только founder может менять роли на founder/cofounder
     if session.get('role') != 'founder' and new_role in ('founder', 'cofounder'):
-        return jsonify({'error': 'Insufficient permissions'}), 403
+        return jsonify({'error': 'Недостаточно прав'}), 403
     
     # Сохраняем роль в БД (персистентно)
     try:
@@ -1821,7 +1850,7 @@ def api_roles_update():
         action='Изменение роли пользователя',
         description=f'Пользователь {user_id} получил роль {new_role}',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     return jsonify({'success': True})
@@ -1831,17 +1860,17 @@ def api_roles_update():
 def api_roles_permissions():
     """Обновить права роли (только для founder)"""
     if session.get('role') != 'founder':
-        return jsonify({'error': 'Insufficient permissions'}), 403
+        return jsonify({'error': 'Недостаточно прав'}), 403
     
     data = request.json
     role_name = data.get('role')
     permissions = data.get('permissions', {})
     
     if not role_name:
-        return jsonify({'error': 'Role name required'}), 400
+        return jsonify({'error': 'Укажите название роли'}), 400
     
     if role_name not in config.ROLE_PERMISSIONS:
-        return jsonify({'error': 'Role not found'}), 404
+        return jsonify({'error': 'Роль не найдена'}), 404
     
     # Обновляем права
     for perm, value in permissions.items():
@@ -1872,10 +1901,10 @@ def api_roles_delete():
     role_name = data.get('role_name', '').strip().lower()
     
     if not role_name:
-        return jsonify({'error': 'Role name required'}), 400
+        return jsonify({'error': 'Укажите название роли'}), 400
     
     if role_name not in config.ROLE_PERMISSIONS:
-        return jsonify({'error': 'Role not found'}), 404
+        return jsonify({'error': 'Роль не найдена'}), 404
     
     # Нельзя удалить базовые роли и founder
     if role_name in ('user', 'founder', 'cofounder', 'admin', 'recruiter'):
@@ -1899,7 +1928,7 @@ def api_roles_delete():
         action='Удаление роли',
         description=f'Пользователь {session.get("username")} удалил роль {role_name}',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     return jsonify({'success': True})
 
@@ -1908,7 +1937,7 @@ def api_roles_delete():
 def api_roles_create():
     """Создать новую роль (только для founder)"""
     if session.get('role') != 'founder':
-        return jsonify({'error': 'Insufficient permissions'}), 403
+        return jsonify({'error': 'Недостаточно прав'}), 403
     
     data = request.json
     role_name = data.get('role_name', '').strip().lower()
@@ -1916,10 +1945,10 @@ def api_roles_create():
     permissions = data.get('permissions', {})
     
     if not role_name or not role_display:
-        return jsonify({'error': 'Role name and display name required'}), 400
+        return jsonify({'error': 'Укажите название и отображаемое имя роли'}), 400
     
     if role_name in config.ROLE_PERMISSIONS:
-        return jsonify({'error': 'Role already exists'}), 400
+        return jsonify({'error': 'Такая роль уже существует'}), 400
     
     # Создаём роль с правами
     config.ROLE_PERMISSIONS[role_name] = {
@@ -1947,7 +1976,7 @@ def api_member_add():
     """Ручное добавление пользователя по нику или Discord ID (только founder/cofounder)."""
     user_role = session.get('role', 'user')
     if user_role not in ('founder', 'cofounder'):
-        return jsonify({'error': 'Insufficient permissions'}), 403
+        return jsonify({'error': 'Недостаточно прав'}), 403
 
     data = request.json or {}
     raw_user = data.get('user_id') or data.get('nickname') or data.get('query')
@@ -2002,7 +2031,7 @@ def api_member_add():
         action='Добавление участника',
         description=f'Добавлен участник {user_id} ({nickname}) вручную',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     return jsonify({'success': True, 'message': f'Участник {user_id} добавлен', 'nickname': nickname})
@@ -2015,11 +2044,11 @@ def api_member_update():
     user_id = data.get('user_id')
     
     if not user_id:
-        return jsonify({'error': 'User ID required'}), 400
+        return jsonify({'error': 'Укажите ID пользователя'}), 400
     
     db = load_database()
     if str(user_id) not in db:
-        return jsonify({'error': 'User not found'}), 404
+        return jsonify({'error': 'Пользователь не найден'}), 404
     
     allowed_fields = ['nickname', 'position', 'subdivision', 'level', 'xp']
     update_data = {k: v for k, v in data.items() if k in allowed_fields and k != 'user_id'}
@@ -2031,7 +2060,7 @@ def api_member_update():
             action='Редактирование участника',
             description=f'Изменены поля у {user_id}: {changed_fields}',
             user_id=session.get('user_id', ''),
-            user_name=session.get('username', 'Unknown')
+            user_name=session.get('username', 'Неизвестный')
         )
     
     db[str(user_id)].update(update_data)
@@ -2067,10 +2096,10 @@ def api_execute_command():
     channel_id = data.get('channel_id')
     
     if not command:
-        return jsonify({'error': 'Command required'}), 400
+        return jsonify({'error': 'Укажите команду'}), 400
     
     # Добавляем подпись кто выполнил
-    username = session.get('username', 'Unknown')
+    username = session.get('username', 'Неизвестный')
     
     # Логируем выполнение команды
     logs_manager.log_site_action(
@@ -2181,7 +2210,7 @@ def api_discord_moderation():
         return jsonify({'error': 'Укажите причину'}), 400
     reason = reason[:500]
 
-    username = session.get('username', 'Unknown')
+    username = session.get('username', 'Неизвестный')
     command = f"webmod {action} {','.join(ids)} | {reason}"
 
     logs_manager.log_site_action(
@@ -2274,7 +2303,7 @@ def api_log_action():
         action=action,
         description=description,
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     return jsonify({'success': True})
@@ -2285,7 +2314,7 @@ def api_questionnaires():
     """Получает анкеты рекрутинга из database.json с пагинацией"""
     user_id = session.get('user_id')
     if not has_permission(user_id, 'questionnaires_view') and not has_permission(user_id, 'logs_view'):
-        return jsonify({'error': 'Forbidden'}), 403
+        return jsonify({'error': 'Доступ запрещён'}), 403
     
     page = max(1, request.args.get('page', 1, type=int))
     per_page = 10
@@ -2406,7 +2435,7 @@ def api_questionnaires():
 def api_questionnaire_config_get():
     """Текущая конфигурация анкеты для конструктора."""
     if not has_permission(session.get('user_id'), 'questionnaire_edit'):
-        return jsonify({'error': 'Forbidden'}), 403
+        return jsonify({'error': 'Доступ запрещён'}), 403
     return jsonify({
         'questions': get_questions(force=True),
         'categories': QUESTIONNAIRE_CATEGORIES,
@@ -2418,12 +2447,12 @@ def api_questionnaire_config_get():
 def api_questionnaire_config_save():
     """Сохраняет вопросы анкеты, отредактированные на сайте."""
     if not has_permission(session.get('user_id'), 'questionnaire_edit'):
-        return jsonify({'error': 'Forbidden'}), 403
+        return jsonify({'error': 'Доступ запрещён'}), 403
 
     data = request.get_json(silent=True) or {}
     questions = data.get('questions')
     try:
-        saved = save_questions(questions, updated_by=session.get('username', 'Unknown'))
+        saved = save_questions(questions, updated_by=session.get('username', 'Неизвестный'))
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
     except Exception as e:
@@ -2434,7 +2463,7 @@ def api_questionnaire_config_save():
         action='Изменение анкеты рекрута',
         description=f'Вопросов в анкете: {len(saved)}',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     return jsonify({'success': True, 'questions': saved})
 
@@ -2544,7 +2573,7 @@ def api_announcements_get():
                 'title': title,
                 'content': text or content,
                 'author_id': author.get('id', ''),
-                'author_name': author.get('username', 'Unknown'),
+                'author_name': author.get('username', 'Неизвестный'),
                 'author_avatar': author.get('avatar', ''),
                 'timestamp': msg.get('timestamp', ''),
                 'pinned': msg['id'] in pinned_ids,
@@ -2581,7 +2610,7 @@ def api_announcements_post():
     message += content
 
     # Добавляем подпись
-    username = session.get('username', 'Unknown')
+    username = session.get('username', 'Неизвестный')
     message += f'\n\n— {username}'
 
     # Discord не примет сообщение длиннее 2000 символов.
@@ -2606,7 +2635,7 @@ def api_announcements_post():
         
         if resp.status_code != 200:
             error_data = resp.json()
-            return jsonify({'error': f'Discord API error: {error_data.get("message", resp.text)}'}), 500
+            return jsonify({'error': f'Ошибка Discord API: {error_data.get("message", resp.text)}'}), 500
         
         msg_data = resp.json()
         message_id = msg_data.get('id')
@@ -2738,14 +2767,14 @@ def api_antileak_resolve():
         target_alert = db.resolve_antileak_alert(
             alert_id,
             'confirmed' if action == 'confirm' else 'rejected',
-            session.get('username', 'Unknown'),
+            session.get('username', 'Неизвестный'),
         )
 
         # Ставим решение в очередь — бот исполнит его сам
         db.add_antileak_action(
             action,
             payload={'alert_id': alert_id, 'alert': target_alert},
-            created_by=session.get('username', 'Unknown'),
+            created_by=session.get('username', 'Неизвестный'),
             alert_id=alert_id,
         )
         logging.info(f"[AntiLeak] Решение '{action}' по алерту #{alert_id} "
@@ -2760,7 +2789,7 @@ def api_antileak_resolve():
                 f'алерт #{alert_id} (пользователь {target_alert.get("username")})'
             ),
             user_id=session.get('user_id', ''),
-            user_name=session.get('username', 'Unknown')
+            user_name=session.get('username', 'Неизвестный')
         )
 
         return jsonify({
@@ -2831,7 +2860,7 @@ def api_bot_errors_clear():
         action='Очистка логов ошибок бота',
         description='Основатель очистил все логи ошибок бота',
         user_id=session.get('user_id', ''),
-        user_name=session.get('username', 'Unknown')
+        user_name=session.get('username', 'Неизвестный')
     )
     
     return jsonify({'success': True, 'message': 'Логи ошибок бота очищены'})

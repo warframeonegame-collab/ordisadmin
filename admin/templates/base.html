@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}??????{% endblock %} ? Arasaka Plaza</title>
+    <title>{% block title %}Панель управления{% endblock %} — Arasaka Plaza</title>
     <meta name="theme-color" content="#08080e">
-    <meta name="description" content="?????? ?????????? ?????? Arasaka Plaza">
+    <meta name="description" content="Панель управления кланом Arasaka Plaza">
     <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}" type="image/png">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
@@ -315,7 +315,7 @@
                         </div>
                         {% endif %}
                         <div class="flex-grow-1">
-                            <div class="username">{{ session.get('username', 'User') }}</div>
+                            <div class="username">{{ session.get('username', 'Пользователь') }}</div>
                             <div class="role-badge role-{{ role }}">
                                 {% if role == 'founder' %}Основатель
                                 {% elif role == 'cofounder' %}Со-основатель
@@ -514,7 +514,7 @@
              dropdown.innerHTML = results.map((user, index) => {
                  const nick = user.nickname || user.id;
                  const meta = [`ID: ${user.id}`];
-                 if (user.level) meta.push(`LVL ${user.level}`);
+                 if (user.level) meta.push(`Ур. ${user.level}`);
                  if (user.in_db === false) meta.push('не в базе');
                  const initial = String(nick).trim().charAt(0).toUpperCase() || '?';
                  const badge = user.source === 'presence'

@@ -1,18 +1,18 @@
 {% extends 'base.html' %}
 
-{% block title %}Таймеры Warframe{% endblock %}
+{% block title %}Таймеры{% endblock %}
 
 {% block content %}
 <div class="page-header">
     <h1><i class="fas fa-clock"></i> Таймеры</h1>
 </div>
 
-<!-- Баро Ки'Тиер -->
+<!-- Баро Ки'Тир -->
 <div class="row mb-4">
     <div class="col-md-8">
         <div class="card baro-card">
             <div class="card-header">
-                <h5><i class="fas fa-store"></i> Баро Ки'Тиер</h5>
+                <h5><i class="fas fa-store"></i> Баро Ки'Тир</h5>
             </div>
             <div class="card-body" id="baro-info">
                 <div class="text-center">
@@ -78,17 +78,10 @@
 
 {% block scripts %}
 <script>
-// Переводы из cogs/warframe.py
-const CYCLE_TRANSLATIONS = {
-    "day": "День", "night": "Ночь",
-    "warm": "Тепло", "cold": "Холод",
-    "fass": "Фэз", "vome": "Воум",
-};
-const DUVIRI_STATE_TRANSLATIONS = {
-    "anger": "Гнев", "joy": "Радость",
-    "envy": "Зависть", "sorrow": "Печаль",
-    "fear": "Страх",
-};
+// Подписи и переводы приходят с сервера (/api/warframe/timers -> i18n),
+// чтобы не дублировать словари бота в JS.
+let CYCLE_TRANSLATIONS = {};
+let DUVIRI_STATE_TRANSLATIONS = {};
 const CYCLE_EMOJIS = {
     "cetus": { "day": "☀️", "night": "🌙" },
     "vallis": { "warm": "🔥", "cold": "❄️" },
@@ -102,65 +95,10 @@ const CYCLE_NAMES = {
     "duviri": "⚔️ Цепь Дувири",
 };
 
-// Переводы предметов из ротации Дувири
-const DUVIRI_ITEM_TRANSLATIONS = {
-    "Braton Prime Set": "Набор Братон Прайм",
-    "Saryn Prime Set": "Набор Сарин Прайм",
-    "Lex Prime Set": "Набор Лекс Прайм",
-    "Mag Prime Set": "Набор Маг Прайм",
-    "Frost Prime Set": "Набор Фрост Прайм",
-    "Ember Prime Set": "Набор Эмбер Прайм",
-    "Nova Prime Set": "Набор Нова Прайм",
-    "Boltor Prime Set": "Набор Болтор Прайм",
-    "Fragor Prime Set": "Набор Фрагор Прайм",
-    "Dakka Prime Set": "Набор Дакка Прайм",
-    "Nikana Prime Set": "Набор Никана Прайм",
-    "Venka Prime Set": "Набор Венка Прайм",
-    "Cernos Prime Set": "Набор Цернос Прайм",
-    "Galatine Prime Set": "Набор Галатин Прайм",
-    "Tigris Prime Set": "Набор Тигрис Прайм",
-    "Orthos Prime Set": "Набор Ортос Прайм",
-    "Kamas Prime Set": "Набор Камас Прайм",
-    "Akstiletto Prime Set": "Набор Акстилетто Прайм",
-    "Spira Prime Set": "Набор Спира Прайм",
-    "Prova Vandal": "Прова Вандал",
-    "Dera Vandal": "Дера Вандал",
-    "Strun Vandal": "Струн Вандал",
-    "Karak Wraith": "Карак Рэт",
-    "Prisma Skana": "Призма Скана",
-    "Prisma Gorgon": "Призма Горгон",
-    "Tenet Diplos": "Тенет Диплос",
-    "Tenet Envoy": "Тенет Энвой",
-    "Tenet Ferrox": "Тенет Феррокс",
-    "Tenet Flux": "Тенет Флукс",
-    "Tenet Livia": "Тенет Ливия",
-    "Tenet Spirex": "Тенет Спайрекс",
-    "Tenet Tetra": "Тенет Тетра",
-    "Kuva Chakkhurr": "Кува Чакхурр",
-    "Kuva Bramma": "Кува Брамма",
-    "Kuva Ogris": "Кува Огрис",
-    "Kuva Karak": "Кува Карак",
-    "Kuva Hind": "Кува Хинд",
-    "Kuva Kohm": "Кува Коум",
-    "Kuva Tonkor": "Кува Тонкор",
-    "Kuva Brakk": "Кува Бракк",
-    "Kuva Sobek": "Кува Собек",
-};
-
-// Регистронезависимый словарь переводов
-const DUVIRI_ITEM_LOWER = {};
-for (const [key, val] of Object.entries(DUVIRI_ITEM_TRANSLATIONS)) {
-    DUVIRI_ITEM_LOWER[key.toLowerCase()] = val;
-}
-
-function translateItem(name) {
-    // Сначала точное совпадение
-    if (DUVIRI_ITEM_TRANSLATIONS[name]) return DUVIRI_ITEM_TRANSLATIONS[name];
-    // Потом регистронезависимое
-    const lower = name.toLowerCase();
-    if (DUVIRI_ITEM_LOWER[lower]) return DUVIRI_ITEM_LOWER[lower];
-    // Если не нашли — возвращаем оригинал
-    return name;
+function escHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
 }
 
 function formatCountdown(endTime) {
@@ -186,8 +124,11 @@ async function loadTimers() {
     try {
         const resp = await fetch('/api/warframe/timers');
         const data = await resp.json();
-        
-        // === БАРО КИ'ТИЕР ===
+        const i18n = data.i18n || {};
+        CYCLE_TRANSLATIONS = i18n.cycles || {};
+        DUVIRI_STATE_TRANSLATIONS = i18n.duviriStates || {};
+
+        // === БАРО КИ'ТИР ===
         const baro = data.voidTrader;
         const baroInfo = document.getElementById('baro-info');
         
@@ -197,13 +138,13 @@ async function loadTimers() {
             const endDate = new Date(baro.expiry);
             const isActive = baro.active || (now >= startDate && now < endDate);
             const isArriving = !isActive && now < startDate;
-            const location = baro.location || 'Неизвестно';
+            const location = escHtml(baro.location_ru || baro.location || 'Неизвестно');
             
             let html = '';
             if (isActive) {
                 html = `
                     <div class="text-center mb-4">
-                        <h3 class="text-warning">🛒 Баро Ки'Тиер</h3>
+                        <h3 class="text-warning">🛒 Баро Ки'Тир</h3>
                         <div class="display-4 text-warning my-3" id="baro-countdown">
                             ${formatCountdown(baro.expiry)}
                         </div>
@@ -223,14 +164,19 @@ async function loadTimers() {
                             </div>
                             <div id="baro-items-list" class="row" style="display:none;">`;
                     for (const item of baro.inventory) {
-                        html += `<div class="col-md-4 mb-2"><small>• ${item.item || item.name || 'Предмет'}</small></div>`;
+                        const name = escHtml(item.name_ru || item.item || item.name || 'Предмет');
+                        const price = [];
+                        if (item.ducats != null) price.push(`${Number(item.ducats).toLocaleString('ru-RU')} дукатов`);
+                        if (item.credits != null) price.push(`${Number(item.credits).toLocaleString('ru-RU')} кр.`);
+                        const priceStr = price.length ? ` — <span class="text-muted">${price.join(' · ')}</span>` : '';
+                        html += `<div class="col-md-4 mb-2"><small>• ${name}${priceStr}</small></div>`;
                     }
                     html += `</div></div>`;
                 }
             } else if (isArriving) {
                 html = `
                     <div class="text-center mb-4">
-                        <h3 class="text-warning">🛒 Баро Ки'Тиер</h3>
+                        <h3 class="text-warning">🛒 Баро Ки'Тир</h3>
                         <div class="display-4 text-success my-3" id="baro-countdown">
                             ${formatCountdown(baro.activation)}
                         </div>
@@ -242,7 +188,7 @@ async function loadTimers() {
                     </div>
                 `;
             } else {
-                html = `<div class="text-center"><h4 class="text-warning">🛒 Баро Ки'Тиер</h4><p class="text-muted">Ожидается...</p></div>`;
+                html = `<div class="text-center"><h4 class="text-warning">🛒 Баро Ки'Тир</h4><p class="text-muted">Ожидается...</p></div>`;
             }
             baroInfo.innerHTML = html;
             
@@ -256,7 +202,7 @@ async function loadTimers() {
                 }
             }, 1000);
         } else if (baro) {
-            baroInfo.innerHTML = `<div class="text-center"><h4 class="text-warning">🛒 Баро Ки'Тиер</h4><p>Статус: ${baro.active ? '✅ На месте' : '⏳ Ожидается'}</p><p><strong>📍 Локация:</strong> ${baro.location || 'Неизвестно'}</p></div>`;
+            baroInfo.innerHTML = `<div class="text-center"><h4 class="text-warning">🛒 Баро Ки'Тир</h4><p>Статус: ${baro.active ? '✅ На месте' : '⏳ Ожидается'}</p><p><strong>📍 Локация:</strong> ${escHtml(baro.location_ru || baro.location || 'Неизвестно')}</p></div>`;
         } else {
             baroInfo.innerHTML = `<div class="text-center text-muted"><i class="fas fa-store fa-3x mb-3"></i><p>Данные о Баро недоступны</p></div>`;
         }
@@ -329,25 +275,32 @@ async function loadTimers() {
         if (duviri && duviri.choices && duviri.choices.length > 0) {
             let normalItems = [];
             let hardItems = [];
+            let normalItemsRu = [];
+            let hardItemsRu = [];
             for (const choice of duviri.choices) {
-                if (choice.categoryKey === 'EXC_NORMAL') normalItems = choice.choices || [];
-                else if (choice.categoryKey === 'EXC_HARD') hardItems = choice.choices || [];
+                if (choice.categoryKey === 'EXC_NORMAL') {
+                    normalItems = choice.choices || [];
+                    normalItemsRu = choice.choices_ru || [];
+                } else if (choice.categoryKey === 'EXC_HARD') {
+                    hardItems = choice.choices || [];
+                    hardItemsRu = choice.choices_ru || [];
+                }
             }
             let rotHtml = '';
             if (normalItems.length > 0) {
                 rotHtml += `<div class="mb-3"><strong style="color: #9b59b6;">🌀 Варфреймы (обычная цепь):</strong><div class="mt-1">`;
-                for (const name of normalItems) {
-                    const translated = translateItem(name);
-                    rotHtml += `<span class="badge bg-secondary me-1 mb-1" style="font-size: 0.85rem;" title="${name}">${translated}</span> `;
-                }
+                normalItems.forEach((name, idx) => {
+                    const translated = normalItemsRu[idx] || name;
+                    rotHtml += `<span class="badge bg-secondary me-1 mb-1" style="font-size: 0.85rem;" title="${escHtml(name)}">${escHtml(translated)}</span> `;
+                });
                 rotHtml += `</div></div>`;
             }
             if (hardItems.length > 0) {
                 rotHtml += `<div><strong style="color: #e91e63;">💀 Оружие (стальной путь):</strong><div class="mt-1">`;
-                for (const name of hardItems) {
-                    const translated = translateItem(name);
-                    rotHtml += `<span class="badge bg-secondary me-1 mb-1" style="font-size: 0.85rem;" title="${name}">${translated}</span> `;
-                }
+                hardItems.forEach((name, idx) => {
+                    const translated = hardItemsRu[idx] || name;
+                    rotHtml += `<span class="badge bg-secondary me-1 mb-1" style="font-size: 0.85rem;" title="${escHtml(name)}">${escHtml(translated)}</span> `;
+                });
                 rotHtml += `</div></div>`;
             }
             rotationInfo.innerHTML = rotHtml || '<p class="text-muted">Нет данных о ротации</p>';
@@ -356,7 +309,7 @@ async function loadTimers() {
         }
         
     } catch (e) {
-        console.error('Failed to load timers:', e);
+        console.error('Не удалось загрузить таймеры:', e);
         document.getElementById('baro-info').innerHTML = `<div class="text-center text-muted"><i class="fas fa-exclamation-circle fa-3x mb-3"></i><p>Не удалось загрузить данные</p></div>`;
     }
 }

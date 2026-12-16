@@ -23,7 +23,7 @@
             <div class="h-level">
                 <div class="h-box h-outside" data-role="outside">
                     <span class="h-dot dot-outside"></span>
-                    <strong class="role-name-display" data-tier="0">Outside Tier</strong><br>
+                    <strong class="role-name-display" data-tier="0">Вне иерархии</strong><br>
                     <div class="role-names-box" data-tier="0">
                         <span class="role-subname" data-tier="0" data-idx="0">Основатель</span><br>
                         <span class="role-subname" data-tier="0" data-idx="1">Со-основатель</span>
@@ -33,7 +33,7 @@
             <div class="h-level">
                 <div class="h-box h-first" data-role="first">
                     <span class="h-dot dot-first"></span>
-                    <strong class="role-name-display" data-tier="1">1 Tier</strong><br>
+                    <strong class="role-name-display" data-tier="1">1-й уровень</strong><br>
                     <div class="role-names-box" data-tier="1">
                         <span class="role-subname" data-tier="1" data-idx="0">Заместитель клана</span>
                     </div>
@@ -42,14 +42,14 @@
             <div class="h-level h-branch">
                 <div class="h-box h-second" data-role="second-recruiter">
                     <span class="h-dot dot-second"></span>
-                    <strong class="role-name-display" data-tier="2">1 Tier</strong><br>
+                    <strong class="role-name-display" data-tier="2">1-й уровень</strong><br>
                     <div class="role-names-box" data-tier="2">
                         <span class="role-subname" data-tier="2" data-idx="0">Руководитель рекрутинга</span>
                     </div>
                 </div>
                 <div class="h-box h-second" data-role="second-builder">
                     <span class="h-dot dot-second"></span>
-                    <strong class="role-name-display" data-tier="2">1 Tier</strong><br>
+                    <strong class="role-name-display" data-tier="2">1-й уровень</strong><br>
                     <div class="role-names-box" data-tier="2">
                         <span class="role-subname" data-tier="2" data-idx="1">Руководитель строителей</span>
                     </div>
@@ -58,14 +58,14 @@
             <div class="h-level h-branch">
                 <div class="h-box h-third" data-role="third-recruiter">
                     <span class="h-dot dot-third"></span>
-                    <strong class="role-name-display" data-tier="3">2 Tier</strong><br>
+                    <strong class="role-name-display" data-tier="3">2-й уровень</strong><br>
                     <div class="role-names-box" data-tier="3">
                         <span class="role-subname" data-tier="3" data-idx="0">Рекрутер</span>
                     </div>
                 </div>
                 <div class="h-box h-third" data-role="third-builder">
                     <span class="h-dot dot-third"></span>
-                    <strong class="role-name-display" data-tier="3">2 Tier</strong><br>
+                    <strong class="role-name-display" data-tier="3">2-й уровень</strong><br>
                     <div class="role-names-box" data-tier="3">
                         <span class="role-subname" data-tier="3" data-idx="1">Строитель</span>
                     </div>
@@ -75,14 +75,14 @@
                 <div class="h-box h-combined" data-role="combined">
                     <div class="h-combined-row">
                         <span class="h-dot dot-fourth"></span>
-                        <strong class="role-name-display" data-tier="4">3 Tier</strong>
+                        <strong class="role-name-display" data-tier="4">3-й уровень</strong>
                     </div>
                     <div class="role-names-box" data-tier="4">
                         <span class="role-subname" data-tier="4" data-idx="0">Участник клана</span>
                     </div>
                     <div class="h-combined-row">
                         <span class="h-dot dot-penalty"></span>
-                        <strong class="role-name-display" data-tier="5">4 Tier</strong>
+                        <strong class="role-name-display" data-tier="5">4-й уровень</strong>
                     </div>
                     <div class="role-names-box" data-tier="5">
                         <span class="role-subname" data-tier="5" data-idx="0">Штрафной ранг</span>
@@ -102,25 +102,25 @@
                     <div class="col-md-4">
                         <label class="form-label">Откуда</label>
                         <select id="conn-from" class="form-select form-select-sm" multiple>
-                            <option value="outside">Outside Tier</option>
-                            <option value="first">1 Tier (Заместитель)</option>
-                            <option value="second-recruiter">1 Tier (Руководитель рекрутинга)</option>
-                            <option value="second-builder">1 Tier (Руководитель строителей)</option>
-                            <option value="third-recruiter">2 Tier (Рекрутер)</option>
-                            <option value="third-builder">2 Tier (Строитель)</option>
-                            <option value="combined">3/4 Tier (Участник/Штраф)</option>
+                            <option value="outside">Вне иерархии</option>
+                            <option value="first">1-й уровень (Заместитель)</option>
+                            <option value="second-recruiter">1-й уровень (Руководитель рекрутинга)</option>
+                            <option value="second-builder">1-й уровень (Руководитель строителей)</option>
+                            <option value="third-recruiter">2-й уровень (Рекрутер)</option>
+                            <option value="third-builder">2-й уровень (Строитель)</option>
+                            <option value="combined">3/4 уровень (Участник/Штраф)</option>
                         </select>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Куда</label>
                         <select id="conn-to" class="form-select form-select-sm" multiple>
-                            <option value="outside">Outside Tier</option>
-                            <option value="first">1 Tier (Заместитель)</option>
-                            <option value="second-recruiter">1 Tier (Руководитель рекрутинга)</option>
-                            <option value="second-builder">1 Tier (Руководитель строителей)</option>
-                            <option value="third-recruiter">2 Tier (Рекрутер)</option>
-                            <option value="third-builder">2 Tier (Строитель)</option>
-                            <option value="combined">3/4 Tier (Участник/Штраф)</option>
+                            <option value="outside">Вне иерархии</option>
+                            <option value="first">1-й уровень (Заместитель)</option>
+                            <option value="second-recruiter">1-й уровень (Руководитель рекрутинга)</option>
+                            <option value="second-builder">1-й уровень (Руководитель строителей)</option>
+                            <option value="third-recruiter">2-й уровень (Рекрутер)</option>
+                            <option value="third-builder">2-й уровень (Строитель)</option>
+                            <option value="combined">3/4 уровень (Участник/Штраф)</option>
                         </select>
                     </div>
                     <div class="col-md-4">
@@ -182,16 +182,16 @@
                     <thead>
                         <tr>
                             <th style="text-align:center;">
-                                <span class="tier-badge tier-outside">Outside Tier</span>
+                                <span class="tier-badge tier-outside">Вне иерархии</span>
                             </th>
                             <th style="text-align:center;">
-                                <span class="tier-badge tier-first">First Tier</span>
+                                <span class="tier-badge tier-first">1-й уровень</span>
                             </th>
                             <th style="text-align:center;">
-                                <span class="tier-badge tier-second">Second Tier</span>
+                                <span class="tier-badge tier-second">2-й уровень</span>
                             </th>
                             <th style="text-align:center;">
-                                <span class="tier-badge tier-third">Third Tier</span>
+                                <span class="tier-badge tier-third">3-й уровень</span>
                             </th>
                         </tr>
                     </thead>
@@ -212,19 +212,19 @@
         <div id="inactivity-edit" style="display:none;">
             <div class="row g-3">
                 <div class="col-md-3">
-                    <label class="form-label"><span class="h-dot dot-outside"></span> Outside Tier</label>
+                    <label class="form-label"><span class="h-dot dot-outside"></span> Вне иерархии</label>
                     <input type="text" class="form-control" id="edit-outside" placeholder="Например: Отсутствует">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label"><span class="h-dot dot-first"></span> First Tier</label>
+                    <label class="form-label"><span class="h-dot dot-first"></span> 1-й уровень</label>
                     <input type="text" class="form-control" id="edit-first" placeholder="Например: 30 дней">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label"><span class="h-dot dot-second" style="background:#42a5f5;color:#42a5f5;"></span> Second Tier</label>
+                    <label class="form-label"><span class="h-dot dot-second" style="background:#42a5f5;color:#42a5f5;"></span> 2-й уровень</label>
                     <input type="text" class="form-control" id="edit-second" placeholder="Например: 20 дней">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label"><span class="h-dot dot-third" style="background:#fdd835;color:#fdd835;"></span> Third Tier</label>
+                    <label class="form-label"><span class="h-dot dot-third" style="background:#fdd835;color:#fdd835;"></span> 3-й уровень</label>
                     <input type="text" class="form-control" id="edit-third" placeholder="Например: 14 дней">
                 </div>
             </div>
@@ -390,13 +390,25 @@ const userRole = '{{ role }}';
 let quillEditor = null, quillEditorEdit = null, editingSectionId = null, isEditingNames = false;
 
 // === Иерархия (независимо) ===
+// Старые сохранённые названия уровней на английском показываем по-русски,
+// не меняя сами данные в hierarchy.json.
+const TIER_NAME_RU = {
+    'Outside Tier': 'Вне иерархии',
+    'First Tier': '1-й уровень',
+    'Second Tier': '2-й уровень',
+    'Third Tier': '3-й уровень',
+    '1 Tier': '1-й уровень',
+    '2 Tier': '2-й уровень',
+    '3 Tier': '3-й уровень',
+    '4 Tier': '4-й уровень'
+};
 let hierarchyNamesData = {
-    0: { name: 'Outside Tier', roles: ['Основатель', 'Со-основатель'] },
-    1: { name: '1 Tier', roles: ['Заместитель клана'] },
-    2: { name: '1 Tier', roles: ['Руководитель рекрутинга', 'Руководитель строителей'] },
-    3: { name: '2 Tier', roles: ['Рекрутер', 'Строитель'] },
-    4: { name: '3 Tier', roles: ['Участник клана'] },
-    5: { name: '4 Tier', roles: ['Штрафной ранг'] }
+    0: { name: 'Вне иерархии', roles: ['Основатель', 'Со-основатель'] },
+    1: { name: '1-й уровень', roles: ['Заместитель клана'] },
+    2: { name: '1-й уровень', roles: ['Руководитель рекрутинга', 'Руководитель строителей'] },
+    3: { name: '2-й уровень', roles: ['Рекрутер', 'Строитель'] },
+    4: { name: '3-й уровень', roles: ['Участник клана'] },
+    5: { name: '4-й уровень', roles: ['Штрафной ранг'] }
 };
 
 // === Легенда (независимо, по индексам lidx) ===
@@ -451,7 +463,10 @@ async function loadHierarchyNames() {
 function renderHierarchyNames() {
     document.querySelectorAll('.role-name-display').forEach(el => {
         const tier = parseInt(el.dataset.tier);
-        if (hierarchyNamesData[tier]) el.textContent = hierarchyNamesData[tier].name;
+        if (hierarchyNamesData[tier]) {
+            const name = hierarchyNamesData[tier].name;
+            el.textContent = TIER_NAME_RU[name] || name;
+        }
     });
     document.querySelectorAll('.role-subname').forEach(el => {
         const tier = parseInt(el.dataset.tier);
@@ -504,7 +519,7 @@ function startInlineEdit(e) {
 
 function finishInlineEdit(input) {
     if (!input) return;
-    const newValue = input.value.trim() || '???';
+    const newValue = input.value.trim() || 'Без названия';
     const parentEl = input.parentElement;
     const tier = parseInt(parentEl.dataset.tier);
     const idx = parentEl.dataset.idx !== undefined ? parseInt(parentEl.dataset.idx) : -1;
@@ -636,7 +651,7 @@ function toggleConnections() {
 
 // === CONNECTIONS ===
 let connections = [];
-const ROLE_LABELS = { 'outside': 'Outside Tier', 'first': '1 Tier (Заместитель)', 'second-recruiter': '1 Tier (Руководитель рекрутинга)', 'second-builder': '1 Tier (Руководитель строителей)', 'third-recruiter': '2 Tier (Рекрутер)', 'third-builder': '2 Tier (Строитель)', 'combined': '3/4 Tier (Участник/Штраф)' };
+const ROLE_LABELS = { 'outside': 'Вне иерархии', 'first': '1-й уровень (Заместитель)', 'second-recruiter': '1-й уровень (Руководитель рекрутинга)', 'second-builder': '1-й уровень (Руководитель строителей)', 'third-recruiter': '2-й уровень (Рекрутер)', 'third-builder': '2-й уровень (Строитель)', 'combined': '3/4 уровень (Участник/Штраф)' };
 async function loadConnections() { try { const resp = await fetch('/api/rules/connections'); const data = await resp.json(); connections = data.connections || []; renderConnections(); } catch (e) {} }
 async function saveConnections() { try { await fetch('/api/rules/connections', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ connections }) }); } catch (e) {} }
 function addConnection() {
@@ -705,7 +720,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     function finishLegendEdit(input, el) {
         if (!input) return;
-        const newValue = input.value.trim() || '???';
+        const newValue = input.value.trim() || 'Без названия';
         const lidx = parseInt(el.dataset.lidx);
         if (lidx >= 0) legendNames[lidx] = newValue;
         el.textContent = newValue;

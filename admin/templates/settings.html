@@ -43,15 +43,15 @@
                     <div class="card-body">
                         <form id="discordSettingsForm">
                             <div class="mb-3">
-                                <label class="form-label">Client ID</label>
-                                <input type="text" class="form-control" id="clientId" placeholder="Discord Client ID">
+                                <label class="form-label">ID приложения (Client ID)</label>
+                                <input type="text" class="form-control" id="clientId" placeholder="ID приложения Discord">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Client Secret</label>
-                                <input type="password" class="form-control" id="clientSecret" placeholder="Discord Client Secret">
+                                <label class="form-label">Секрет приложения (Client Secret)</label>
+                                <input type="password" class="form-control" id="clientSecret" placeholder="Секрет приложения Discord">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Redirect URI</label>
+                                <label class="form-label">URI перенаправления (Redirect URI)</label>
                                 <input type="text" class="form-control" id="redirectUri" placeholder="http://localhost:5000/callback">
                             </div>
                             <button type="submit" class="btn btn-primary">
@@ -70,11 +70,11 @@
                     <div class="card-body">
                         <form id="botSettingsForm">
                             <div class="mb-3">
-                                <label class="form-label">Bot Token</label>
-                                <input type="password" class="form-control" id="botToken" placeholder="Discord Bot Token">
+                                <label class="form-label">Токен бота</label>
+                                <input type="password" class="form-control" id="botToken" placeholder="Токен бота Discord">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Guild ID</label>
+                                <label class="form-label">ID сервера (Guild ID)</label>
                                 <input type="text" class="form-control" id="guildId" placeholder="ID сервера Discord">
                             </div>
                             <div class="mb-3">
@@ -347,7 +347,7 @@ function renderAlerts() {
                     <div class="flex-grow-1">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="fw-medium">${escapeHtml(alert.username || 'Unknown')} <small class="text-muted">(${alert.user_id})</small></div>
+                                <div class="fw-medium">${escapeHtml(alert.username || 'Неизвестный')} <small class="text-muted">(${alert.user_id})</small></div>
                                 <span class="me-2">${actionLabel}</span>
                                 <small class="text-muted">×${alert.action_count || 1}</small>
                             </div>
@@ -427,7 +427,7 @@ function resolveAlert(alertId, action) {
             const alert = allAlerts.find(a => a.id === alertId);
             if (alert) {
                 alert.status = data.status || (action === 'confirm' ? 'confirmed' : 'rejected');
-                alert.resolved_by = '{{ session.get("username", "Unknown") }}';
+                alert.resolved_by = '{{ session.get("username", "Неизвестный") }}';
                 alert.resolved_at = new Date().toISOString();
             }
             renderAlerts();
@@ -455,7 +455,7 @@ function loadSessions() {
             for (const s of sessions) {
                 const la = s.last_active ? new Date(s.last_active).toLocaleString('ru-RU') : '—';
                 html += `<tr>
-                    <td>${escapeHtml(s.username || 'Unknown')}</td>
+                    <td>${escapeHtml(s.username || 'Неизвестный')}</td>
                     <td><code>${s.user_id}</code></td>
                     <td><small>${la}</small></td>
                     <td><button class="btn btn-sm btn-outline-danger" onclick="terminateSession('${s.user_id}')"><i class="fas fa-times"></i></button></td>

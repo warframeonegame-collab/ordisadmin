@@ -280,7 +280,7 @@
 .ann-counter-danger { color: #ff6b6b !important; }
 </style>
 <script>
-const ANNOUNCEMENT_USERNAME = {{ session.get('username', 'Unknown')|tojson }};
+const ANNOUNCEMENT_USERNAME = {{ session.get('username', 'Неизвестный')|tojson }};
 const DISCORD_MESSAGE_LIMIT = 2000;
 
 let announcements = [];
@@ -579,7 +579,7 @@ function renderAnnouncements(anns) {
                     <div class="ann-author">
                         <img src="${avatarUrl}" alt="" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
                         <div>
-                            <div class="ann-author-name">${escapeHtml(ann.author_name || 'Unknown')}</div>
+                            <div class="ann-author-name">${escapeHtml(ann.author_name || 'Неизвестный')}</div>
                             <div class="ann-date">${dateStr}</div>
                         </div>
                     </div>

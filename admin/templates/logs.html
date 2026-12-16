@@ -315,7 +315,7 @@ async function loadLogs() {
         updatePagination();
         
     } catch (e) {
-        console.error('Failed to load logs:', e);
+        console.error('Не удалось загрузить логи:', e);
         container.innerHTML = `
             <div class="text-center text-muted py-4">
                 <i class="fas fa-exclamation-circle fa-3x mb-3"></i>

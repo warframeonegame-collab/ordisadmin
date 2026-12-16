@@ -52,7 +52,7 @@ function renderSessions(sessions) {
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                            <h6 class="mb-0">${escapeHtml(s.username || 'Unknown')}</h6>
+                            <h6 class="mb-0">${escapeHtml(s.username || 'Неизвестный')}</h6>
                             <small class="text-muted">${s.user_id}</small>
                         </div>
                         <span class="badge ${isOnline ? 'bg-success' : 'bg-secondary'}">

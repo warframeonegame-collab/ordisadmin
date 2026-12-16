@@ -192,7 +192,7 @@ function renderAlerts() {
                     <div class="flex-grow-1">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
-                                <h6 class="mb-1">${escapeHtml(alert.username || 'Unknown')} 
+                                <h6 class="mb-1">${escapeHtml(alert.username || 'Неизвестный')} 
                                     <small class="text-muted">(${alert.user_id})</small>
                                 </h6>
                                 <span class="me-2">${actionLabel}</span>
@@ -345,7 +345,7 @@ function resolveAlert(alertId, action) {
             const alert = allAlerts.find(a => a.id === alertId);
             if (alert) {
                 alert.status = data.status || (action === 'confirm' ? 'confirmed' : 'rejected');
-                alert.resolved_by = '{{ session.get("username", "Unknown") }}';
+                alert.resolved_by = '{{ session.get("username", "Неизвестный") }}';
                 alert.resolved_at = new Date().toISOString();
             }
             renderAlerts();

@@ -225,7 +225,7 @@ async function loadStats() {
             }
         }
     } catch (e) {
-        console.error('Failed to load stats:', e);
+        console.error('Не удалось загрузить статистику:', e);
     }
 }
 
@@ -321,7 +321,7 @@ async function loadErrors() {
         updatePagination();
 
     } catch (e) {
-        console.error('Failed to load errors:', e);
+        console.error('Не удалось загрузить ошибки:', e);
         container.innerHTML = `
             <div class="text-center text-muted py-4">
                 <i class="fas fa-exclamation-circle fa-3x mb-3"></i>

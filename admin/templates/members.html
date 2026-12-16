@@ -159,7 +159,7 @@
                         {% endif %}
                         <th style="width: 40px;">#</th>
                         <th>Участник</th>
-                        <th>LVL</th>
+                        <th>Ур.</th>
                         <th>Опыт</th>
                         <th style="min-width: 130px;">Прогресс</th>
                         <th>Должность</th>
@@ -200,7 +200,7 @@
                             <div class="xp-bar">
                                 <div class="xp-bar-fill" style="width: {{ pct }}%;"></div>
                             </div>
-                            <div class="xp-bar-label">{{ pct }}% до {{ m_level + 1 }} lvl</div>
+                            <div class="xp-bar-label">{{ pct }}% до {{ m_level + 1 }} ур.</div>
                         </td>
                         <td>{{ member.position or '—' }}</td>
                         <td>
@@ -212,7 +212,7 @@
                         </td>
                         <td>
                             {% if member.banned %}
-                            <span class="badge bg-danger">Ban</span>
+                            <span class="badge bg-danger">Бан</span>
                             {% else %}
                             <span class="badge bg-success" style="background: #1b5e20;">OK</span>
                             {% endif %}
