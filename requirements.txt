@@ -11,6 +11,7 @@ gunicorn>=21.2.0
 # Common
 python-dotenv>=1.0.0
 Pillow>=10.0
+pywebpush>=2.0.0
 
 # PostgreSQL
 psycopg2-binary>=2.9.9

@@ -11,7 +11,7 @@ from functools import wraps
 admin_dir = os.path.dirname(__file__)
 sys.path.insert(0, os.path.join(admin_dir, '..'))
 
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, abort, send_from_directory
 
 # Загружаем admin/config.py через importlib, чтобы не путать с корневым config.py
 import importlib.util as _importlib_util
@@ -50,8 +50,25 @@ from utils.warframe_i18n import (
     translate_item,
 )
 
+# Web Push (VAPID) для уведомлений о прибытии Баро
+from utils import webpush as baro_push
+
+logger = logging.getLogger(__name__)
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
+
+
+@app.route('/sw.js')
+def service_worker():
+    """Service Worker для push-уведомлений (нужен корневой scope '/')."""
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'), 'sw.js',
+        mimetype='application/javascript'
+    )
+
+
+# Запускаем фоновую проверку времени прибытия Баро (1 воркер gunicorn)
+baro_push.start_push_scheduler()
 
 # ==================== NAV BADGES (счётчики в сайдбаре) ====================
 
@@ -1800,6 +1817,82 @@ def api_baro():
     except Exception:
         pass
     return jsonify({'error': 'Не удалось получить данные Баро'}), 500
+
+
+# ==================== WEB PUSH (уведомления о Баро) ====================
+
+@app.route('/api/push/config')
+@login_required
+def api_push_config():
+    keys = baro_push.get_vapid_keys()
+    return jsonify({
+        'enabled': bool(baro_push.WEBPUSH_AVAILABLE and keys),
+        'vapidPublicKey': (keys or {}).get('public', ''),
+        'siteUrl': baro_push.SITE_URL,
+    })
+
+
+@app.route('/api/push/subscribe', methods=['POST'])
+@login_required
+def api_push_subscribe():
+    body = request.get_json(silent=True) or {}
+    subscription = body.get('subscription')
+    minutes = body.get('minutes', 30)
+    try:
+        result = baro_push.upsert_subscription(
+            subscription,
+            minutes_before=minutes,
+            user_id=session.get('user_id'),
+            user_agent=request.headers.get('User-Agent', ''),
+        )
+        return jsonify({'ok': True, **result})
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        logger.exception('Ошибка сохранения push-подписки')
+        return jsonify({'error': 'Не удалось сохранить подписку'}), 500
+
+
+@app.route('/api/push/unsubscribe', methods=['POST'])
+@login_required
+def api_push_unsubscribe():
+    body = request.get_json(silent=True) or {}
+    endpoint = body.get('endpoint') or (body.get('subscription') or {}).get('endpoint')
+    baro_push.delete_subscription(endpoint)
+    return jsonify({'ok': True})
+
+
+@app.route('/api/push/settings', methods=['POST'])
+@login_required
+def api_push_settings():
+    body = request.get_json(silent=True) or {}
+    endpoint = body.get('endpoint')
+    if not endpoint:
+        return jsonify({'error': 'Не указана подписка'}), 400
+    minutes = baro_push.update_subscription_minutes(endpoint, body.get('minutes', 30))
+    return jsonify({'ok': True, 'minutes': minutes})
+
+
+@app.route('/api/push/test', methods=['POST'])
+@login_required
+def api_push_test():
+    body = request.get_json(silent=True) or {}
+    endpoint = body.get('endpoint')
+    sub = baro_push.get_subscription(endpoint) if endpoint else None
+    if not sub:
+        return jsonify({'error': 'Подписка не найдена. Сначала включите уведомления.'}), 404
+    try:
+        baro_push.send_push(
+            sub,
+            'Проверка уведомлений Ordis',
+            'Push-уведомления работают! О прибытии Баро Ки\'Тира сообщим заранее.',
+            tag='baro-test',
+            ttl=300,
+        )
+        return jsonify({'ok': True})
+    except Exception as e:
+        logger.warning('Тестовый push не отправлен: %s', e)
+        return jsonify({'error': 'Не удалось отправить тестовое уведомление'}), 502
 
 @app.route('/api/bot/status')
 @login_required

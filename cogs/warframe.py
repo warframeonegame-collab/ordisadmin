@@ -2,6 +2,8 @@ import discord
 from discord.ext import commands, tasks
 import httpx
 import logging
+import os
+import io
 import traceback
 from datetime import datetime, timezone
 
@@ -184,40 +186,52 @@ class Warframe(commands.Cog):
             notify_channel = self.bot.get_channel(BARO_NOTIFY_CHANNEL_ID)
             if notify_channel:
                 items_text = []
+                file_lines = []
                 for item in inventory:
                     name = translate_item(item.get("item", "?"))
                     ducats = item.get("ducats", 0)
                     credits = item.get("credits", 0)
-                    items_text.append(f"**{name}** — <:OldDucats:1512114394094502050> {ducats} | <:Credits:1514175092035424319> {credits}")
+                    ducats_str = f"{int(ducats):,}".replace(",", " ") if str(ducats).isdigit() else str(ducats)
+                    credits_str = f"{int(credits):,}".replace(",", " ") if str(credits).isdigit() else str(credits)
+                    items_text.append(f"**{name}** — <:OldDucats:1512114394094502050> {ducats_str} | <:Credits:1514175092035424319> {credits_str}")
+                    file_lines.append(f"- {name} — {ducats_str} дукатов, {credits_str} кредитов")
 
-                # Инвентарь — компактными inline-полями (2 предмета на поле)
+                site_url = os.getenv("SITE_URL", "https://ordis.bothost.tech").rstrip("/")
+                timers_url = f"{site_url}/timers"
+
                 embed = discord.Embed(
                     title="🛒 Баро Ки'Тир прибыл!",
+                    description=(
+                        f"📍 **Локация:** {location}\n"
+                        f"📦 **Товаров:** {len(inventory)}\n"
+                        f"🔗 Полный список: {timers_url}"
+                    ),
                     color=WARFRAME_COLOR,
                     timestamp=datetime.now(timezone.utc)
                 )
-                # Лимиты Discord: 25 полей и ~6000 символов на embed.
-                # Оставляем место под локацию, таймер и строку «... ещё N».
-                max_item_fields = 22
-                max_item_chars = 4500
+
+                # Превью товаров в embed (лимиты Discord: 25 полей, ~6000 символов)
+                max_item_fields = 21
+                max_item_chars = 4200
                 overflow = 0
-                used_chars = 0
+                used_chars = len(embed.description or "")
                 chunk = []
                 chunk_len = 0
                 for line in items_text:
-                    if len(embed.fields) >= max_item_fields or used_chars + len(line) + 1 > max_item_chars:
+                    line_len = len(line) + 1
+                    if len(embed.fields) >= max_item_fields or used_chars + line_len > max_item_chars:
                         overflow += 1
                         continue
-                    if chunk and chunk_len + len(line) + 1 > 1000:
+                    if chunk and chunk_len + line_len > 1000:
                         embed.add_field(name="\u200b", value="\n".join(chunk), inline=True)
                         used_chars += chunk_len
                         chunk = []
                         chunk_len = 0
-                        if len(embed.fields) >= max_item_fields:
+                        if len(embed.fields) >= max_item_fields or used_chars + line_len > max_item_chars:
                             overflow += 1
                             continue
                     chunk.append(line)
-                    chunk_len += len(line) + 1
+                    chunk_len += line_len
                     if len(chunk) >= 2:
                         embed.add_field(name="\u200b", value="\n".join(chunk), inline=True)
                         used_chars += chunk_len
@@ -229,10 +243,14 @@ class Warframe(commands.Cog):
                         used_chars += chunk_len
                     else:
                         overflow += len(chunk)
-                if overflow and len(embed.fields) < 24:
-                    embed.add_field(name="ℹ️", value=f"... и ещё {overflow} предметов", inline=True)
-                if len(embed.fields) < 25:
-                    embed.add_field(name="📍 Локация", value=location, inline=True)
+
+                if overflow > 0:
+                    embed.add_field(
+                        name="📋 Полный список",
+                        value=f"Показано {len(inventory) - overflow} из {len(inventory)}. Остальное — в файле ниже и на сайте: {timers_url}",
+                        inline=False,
+                    )
+
                 if expiry and len(embed.fields) < 25:
                     try:
                         exp_dt = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
@@ -242,8 +260,21 @@ class Warframe(commands.Cog):
                         embed.add_field(name="⏳ Улетает через", value=f"~{hours}ч {mins}м", inline=True)
                     except Exception:
                         pass
-                embed.set_footer(text="Данные с warframestat.us")
-                await notify_channel.send(embed=embed)
+
+                embed.set_footer(text="Данные: warframestat.us • Полный ассортимент на сайте")
+
+                attachments = []
+                if file_lines:
+                    content = "\n".join([
+                        f"Баро Ки'Тир — {location}",
+                        f"Товаров: {len(file_lines)}",
+                        f"Сайт: {timers_url}",
+                        "",
+                        *file_lines,
+                    ])
+                    attachments.append(discord.File(io.BytesIO(content.encode("utf-8")), filename="baro_inventory.txt"))
+
+                await notify_channel.send(embed=embed, files=attachments or None)
 
         if not is_here and self._baro_notified:
             self._baro_notified = False

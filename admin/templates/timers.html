@@ -30,15 +30,19 @@
             <div class="card-body">
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" id="notifyBaro" checked>
-                    <label class="form-check-label" for="notifyBaro">Уведомление о прибытии Баро</label>
+                    <label class="form-check-label" for="notifyBaro">Push о прибытии Баро</label>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">За сколько минут до события</label>
                     <input type="number" class="form-control" id="notifyMinutes" value="30" min="5" max="1440">
                 </div>
-                <button class="btn btn-primary" onclick="saveNotificationSettings()">
-                    <i class="fas fa-save"></i> Сохранить
+                <button class="btn btn-primary w-100" onclick="saveNotificationSettings()">
+                    <i class="fas fa-bell"></i> Включить и сохранить
                 </button>
+                <button class="btn btn-outline-secondary btn-sm w-100 mt-2" onclick="testBaroPush()">
+                    <i class="fas fa-paper-plane"></i> Проверить уведомление
+                </button>
+                <div id="notify-status" class="small mt-2 text-muted">Push придёт даже при закрытой вкладке (нужно разрешение браузера).</div>
             </div>
         </div>
     </div>
@@ -119,9 +123,18 @@ function formatCountdown(endTime) {
 }
 
 let baroTimerInterval = null;
+let cycleTimerIntervals = [];
+let timersAutoRefresh = null;
+let baroItemsOpen = sessionStorage.getItem('baroItemsOpen') === 'true';
+
+function clearCycleTimers() {
+    cycleTimerIntervals.forEach(clearInterval);
+    cycleTimerIntervals = [];
+}
 
 async function loadTimers() {
     try {
+        clearCycleTimers();
         const resp = await fetch('/api/warframe/timers');
         const data = await resp.json();
         const i18n = data.i18n || {};
@@ -133,6 +146,7 @@ async function loadTimers() {
         const baroInfo = document.getElementById('baro-info');
         
         if (baro && baro.activation) {
+            maybeNotifyBaro(baro);
             const now = new Date();
             const startDate = new Date(baro.activation);
             const endDate = new Date(baro.expiry);
@@ -156,13 +170,15 @@ async function loadTimers() {
                     </div>
                 `;
                 if (baro.inventory && baro.inventory.length > 0) {
+                    const itemsDisplay = baroItemsOpen ? 'flex' : 'none';
+                    const chevron = baroItemsOpen ? 'up' : 'down';
                     html += `<hr>
                         <div class="baro-items-wrapper">
                             <div class="d-flex justify-content-between align-items-center mb-2" style="cursor:pointer;" onclick="toggleBaroItems()">
                                 <h6 class="mb-0">📦 Товары Баро (${baro.inventory.length})</h6>
-                                <span id="baro-items-toggle"><i class="fas fa-chevron-down"></i></span>
+                                <span id="baro-items-toggle"><i class="fas fa-chevron-${chevron}"></i></span>
                             </div>
-                            <div id="baro-items-list" class="row" style="display:none;">`;
+                            <div id="baro-items-list" class="row" style="display:${itemsDisplay};">`;
                     for (const item of baro.inventory) {
                         const name = escHtml(item.name_ru || item.item || item.name || 'Предмет');
                         const price = [];
@@ -317,7 +333,9 @@ async function loadTimers() {
 function toggleBaroItems() {
     const list = document.getElementById('baro-items-list');
     const toggle = document.getElementById('baro-items-toggle');
-    if (list.style.display === 'none') {
+    baroItemsOpen = list.style.display === 'none';
+    sessionStorage.setItem('baroItemsOpen', String(baroItemsOpen));
+    if (baroItemsOpen) {
         list.style.display = 'flex';
         toggle.innerHTML = '<i class="fas fa-chevron-up"></i>';
     } else {
@@ -326,17 +344,239 @@ function toggleBaroItems() {
     }
 }
 
-function saveNotificationSettings() {
-    const minutes = document.getElementById('notifyMinutes').value;
+// ==================== WEB PUSH (уведомления о Баро) ====================
+let pushConfig = null;
+let pushActive = false;
+
+function showNotifyStatus(text, isError) {
+    const el = document.getElementById('notify-status');
+    if (!el) { alert(text); return; }
+    el.textContent = text;
+    el.className = 'small mt-2 ' + (isError ? 'text-warning' : 'text-success');
+}
+
+function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = window.atob(base64);
+    const result = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; ++i) result[i] = raw.charCodeAt(i);
+    return result;
+}
+
+async function getPushConfig() {
+    if (pushConfig) return pushConfig;
+    const resp = await fetch('/api/push/config');
+    if (!resp.ok) throw new Error('Не удалось получить настройки push');
+    pushConfig = await resp.json();
+    return pushConfig;
+}
+
+async function getPushRegistration() {
+    if (!('serviceWorker' in navigator)) return null;
+    try {
+        await navigator.serviceWorker.register('/sw.js', {scope: '/'});
+        return await navigator.serviceWorker.ready;
+    } catch (e) {
+        console.warn('Service Worker не зарегистрирован:', e);
+        return null;
+    }
+}
+
+async function getActivePushSubscription(publicKey) {
+    const reg = await getPushRegistration();
+    if (!reg || !reg.pushManager) return null;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) return null;
+    if (publicKey && sub.options && sub.options.applicationServerKey) {
+        const current = new Uint8Array(sub.options.applicationServerKey);
+        const expected = urlBase64ToUint8Array(publicKey);
+        if (current.length !== expected.length || current.some((v, i) => v !== expected[i])) {
+            await sub.unsubscribe();
+            return null;
+        }
+    }
+    return sub;
+}
+
+async function subscribeBaroPush(minutes, askPermission) {
+    if (!window.isSecureContext) {
+        throw new Error('Push работает только по HTTPS (или localhost)');
+    }
+    if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+        throw new Error('Браузер не поддерживает Web Push');
+    }
+    let permission = Notification.permission;
+    if (askPermission && permission !== 'granted') {
+        permission = await Notification.requestPermission();
+    }
+    if (permission !== 'granted') {
+        throw new Error('Разрешение не выдано — включите уведомления для сайта в настройках браузера');
+    }
+    const cfg = await getPushConfig();
+    if (!cfg.enabled || !cfg.vapidPublicKey) {
+        throw new Error('Сервер не настроен для push-уведомлений');
+    }
+    const reg = await getPushRegistration();
+    if (!reg) throw new Error('Не удалось зарегистрировать Service Worker');
+
+    let sub = await getActivePushSubscription(cfg.vapidPublicKey);
+    if (!sub) {
+        sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(cfg.vapidPublicKey),
+        });
+    }
+    const resp = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({subscription: sub.toJSON(), minutes}),
+    });
+    if (!resp.ok) throw new Error('Сервер не сохранил push-подписку');
+    pushActive = true;
+    return sub;
+}
+
+async function saveNotificationSettings() {
+    const minutes = Math.max(5, Math.min(1440,
+        parseInt(document.getElementById('notifyMinutes').value || '30', 10)));
     const enabled = document.getElementById('notifyBaro').checked;
-    localStorage.setItem('baroNotifyMinutes', minutes);
-    localStorage.setItem('baroNotifyEnabled', enabled);
-    alert('Настройки уведомлений сохранены!');
+    document.getElementById('notifyMinutes').value = String(minutes);
+    localStorage.setItem('baroNotifyMinutes', String(minutes));
+    localStorage.setItem('baroNotifyEnabled', String(enabled));
+
+    try {
+        if (!enabled) {
+            const reg = await getPushRegistration();
+            const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+            if (sub) {
+                await fetch('/api/push/unsubscribe', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({endpoint: sub.endpoint}),
+                });
+                await sub.unsubscribe();
+            }
+            pushActive = false;
+            showNotifyStatus('Push-уведомления о Баро выключены.', false);
+            return;
+        }
+        await subscribeBaroPush(minutes, true);
+        showNotifyStatus(`Push включён: за ${minutes} мин. до прибытия Баро. Придёт даже при закрытой вкладке.`, false);
+    } catch (e) {
+        showNotifyStatus(e.message || 'Не удалось включить push-уведомления', true);
+    }
+}
+
+async function testBaroPush() {
+    try {
+        const cfg = await getPushConfig();
+        let sub = await getActivePushSubscription(cfg.vapidPublicKey);
+        if (!sub) {
+            const minutes = parseInt(document.getElementById('notifyMinutes').value || '30', 10);
+            sub = await subscribeBaroPush(minutes, true);
+        }
+        const resp = await fetch('/api/push/test', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({endpoint: sub.endpoint}),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Не удалось отправить тест');
+        showNotifyStatus('Тестовое уведомление отправлено — проверьте ПК и телефон.', false);
+    } catch (e) {
+        showNotifyStatus(e.message || 'Не удалось отправить тестовое уведомление', true);
+    }
+}
+
+// Резервное уведомление, если Web Push недоступен/не подключён (только при открытой вкладке)
+async function showBaroNotification(title, body, tag) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const payload = {
+        body, tag, renotify: false,
+        icon: '/static/img/icon-192.png', badge: '/static/img/icon-192.png'
+    };
+    try {
+        const reg = await getPushRegistration();
+        if (reg && reg.showNotification) {
+            await reg.showNotification(title, payload);
+            return;
+        }
+    } catch (e) { console.warn('showNotification не сработал:', e); }
+    try { new Notification(title, payload); } catch (e) { console.warn(e); }
+}
+
+async function maybeNotifyBaro(baro) {
+    const enabled = localStorage.getItem('baroNotifyEnabled') !== 'false';
+    if (!enabled || !baro || !baro.activation) return;
+    try {
+        const cfg = await getPushConfig();
+        const sub = await getActivePushSubscription(cfg.vapidPublicKey);
+        if (sub) {
+            // Серверная подписка активна — уведомление придёт с сервера, не дублируем
+            pushActive = true;
+            return;
+        }
+    } catch (e) { /* fallback ниже */ }
+
+    const minutesBefore = Math.max(1, parseInt(localStorage.getItem('baroNotifyMinutes') || '30', 10));
+    const now = Date.now();
+    const start = new Date(baro.activation).getTime();
+    const end = new Date(baro.expiry).getTime();
+    if (Number.isNaN(start) || Number.isNaN(end)) return;
+
+    const location = baro.location_ru || baro.location || 'Неизвестная локация';
+    const msBefore = minutesBefore * 60 * 1000;
+    const arrivalKey = `${baro.activation}|${location}`;
+
+    if (now < start && (start - now) <= msBefore) {
+        const key = 'baroNotifiedBefore:' + arrivalKey + ':' + minutesBefore;
+        if (!localStorage.getItem(key)) {
+            localStorage.setItem(key, '1');
+            const minsLeft = Math.max(1, Math.round((start - now) / 60000));
+            showBaroNotification('Баро Ки\'Тир скоро прибудет', `Прибытие через ${minsLeft} мин. Локация: ${location}.`, 'baro-before-' + arrivalKey);
+        }
+    }
+    if (now >= start && now < end) {
+        const key = 'baroNotifiedArrival:' + arrivalKey;
+        if (!localStorage.getItem(key)) {
+            localStorage.setItem(key, '1');
+            showBaroNotification('Баро Ки\'Тир прибыл!', `Торговец уже на месте: ${location}.`, 'baro-arrival-' + arrivalKey);
+        }
+    }
+}
+
+async function initPushOnLoad() {
+    const enabled = localStorage.getItem('baroNotifyEnabled') !== 'false';
+    if (!enabled) return;
+    const minutes = Math.max(5, Math.min(1440,
+        parseInt(localStorage.getItem('baroNotifyMinutes') || '30', 10)));
+    try {
+        const cfg = await getPushConfig();
+        if (!cfg.enabled) return;
+        const sub = await getActivePushSubscription(cfg.vapidPublicKey);
+        if (sub) {
+            pushActive = true;
+            await fetch('/api/push/settings', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({endpoint: sub.endpoint, minutes}),
+            });
+        } else if (window.isSecureContext && 'Notification' in window && Notification.permission === 'granted') {
+            await subscribeBaroPush(minutes, false);
+        }
+    } catch (e) {
+        console.warn('Auto push init:', e);
+    }
 }
 
 document.getElementById('notifyMinutes').value = localStorage.getItem('baroNotifyMinutes') || 30;
 document.getElementById('notifyBaro').checked = localStorage.getItem('baroNotifyEnabled') !== 'false';
 
 loadTimers();
+if (!timersAutoRefresh) {
+    timersAutoRefresh = setInterval(loadTimers, 60000);
+}
+initPushOnLoad();
 </script>
 {% endblock %}
